@@ -142,6 +142,15 @@ class DistributionController extends Controller
                 abort_if(DB::table('alokasi_transaksi')->where('transaksi_id', $item->id)->exists(), 422, 'Pesanan sudah dialokasikan.');
                 $jumlah = bcadd($jumlah, $item->total_beras_kg, 2);
             }
+            // Beras yang ditahan pesanan harus berada di gudang asal perjalanan.
+            $berasDariGudangLain = DB::table('reservasi_stok')
+                ->join('lot_beras', 'lot_beras.id', '=', 'reservasi_stok.lot_beras_id')
+                ->join('pembelian_beras', 'pembelian_beras.id', '=', 'lot_beras.pembelian_beras_id')
+                ->whereIn('reservasi_stok.transaksi_id', $ids)
+                ->where('reservasi_stok.status', 'active')
+                ->where('pembelian_beras.gudang_id', '!=', $perjalanan->gudang_id)
+                ->exists();
+            abort_if($berasDariGudangLain, 422, 'Beras pesanan disiapkan di gudang lain. Buat perjalanan dari gudang asal beras pesanan.');
             abort_if($panti->kapasitas_penerimaan_kg === null || bccomp($jumlah, $panti->kapasitas_penerimaan_kg, 2) > 0, 422, 'Jumlah beras di titik melebihi kapasitas penerimaan panti per kunjungan.');
 
             $terpakai = DB::table('titik_pengiriman')->where('perjalanan_pengiriman_id', $perjalanan->id)->sum('jumlah_kg');
