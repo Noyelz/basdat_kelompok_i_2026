@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TransaksiZakat;
+use App\Support\StokGudang;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -101,7 +102,7 @@ class FitrahCheckoutController extends Controller
                 ->whereNotNull('yayasan.jarak_jalan_km')
                 ->where('wilayah_layanan.is_active', true)
                 ->where('wilayah_layanan.batas_checkout_at', '>', now())
-                ->first(['yayasan.id', 'yayasan.jarak_jalan_km', 'yayasan.kapasitas_penerimaan_kg', 'wilayah_layanan.id as wilayah_id']);
+                ->first(['yayasan.id', 'yayasan.jarak_jalan_km', 'yayasan.kapasitas_penerimaan_kg', 'wilayah_layanan.id as wilayah_id', 'wilayah_layanan.gudang_id']);
             if (! $tujuan) {
                 throw ValidationException::withMessages(['yayasan_id' => 'Panti belum dapat menerima pesanan fitrah. Pilih panti lain.']);
             }
@@ -137,13 +138,8 @@ class FitrahCheckoutController extends Controller
             $pokokEmpatDesimal = '0';
             $alokasiLot = [];
 
-            $lot = DB::table('lot_beras')
-                ->where('katalog_beras_id', $produk->id)
-                ->where('sisa_kg', '>', 0)
-                ->orderBy('tanggal_masuk')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get(['id', 'sisa_kg', 'harga_beli_per_kg']);
+            // Hanya lot di gudang provinsi panti tujuan (FIFO di dalam gudang itu).
+            $lot = StokGudang::lotFifo((int) $tujuan->gudang_id, (int) $produk->id, lock: true);
             $terpesan = DB::table('reservasi_stok')
                 ->whereIn('lot_beras_id', $lot->pluck('id'))
                 ->where('status', 'active')
@@ -168,7 +164,7 @@ class FitrahCheckoutController extends Controller
             }
 
             if (bccomp($sisa, '0', 2) > 0) {
-                throw ValidationException::withMessages(['katalog_beras_id' => 'Stok beras tersedia tidak cukup untuk jumlah jiwa ini.']);
+                throw ValidationException::withMessages(['katalog_beras_id' => 'Stok beras ini di gudang wilayah panti tidak cukup untuk jumlah jiwa tersebut. Pilih jenis beras atau panti lain.']);
             }
 
             $pokok = bcadd($pokokEmpatDesimal, '0.005', 2);
