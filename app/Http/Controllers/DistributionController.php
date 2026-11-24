@@ -123,8 +123,7 @@ class DistributionController extends Controller
                 ->where('yayasan.id', $data['yayasan_id'])
                 ->where('yayasan.status_verif', 'verified')
                 ->where('yayasan.is_active', true)
-                ->where('wilayah_layanan.gudang_id', $perjalanan->gudang_id)
-                ->first(['yayasan.id', 'yayasan.kapasitas_penerimaan_kg']);
+                ->first(['yayasan.id', 'yayasan.kapasitas_penerimaan_kg', 'wilayah_layanan.gudang_id']);
             abort_unless($panti, 422, 'Panti harus aktif dan berada pada rute gudang perjalanan.');
             abort_if(DB::table('titik_pengiriman')->where('perjalanan_pengiriman_id', $perjalanan->id)->where('yayasan_id', $data['yayasan_id'])->exists(), 422, 'Panti sudah menjadi tujuan perjalanan ini.');
 
@@ -151,6 +150,14 @@ class DistributionController extends Controller
                 ->where('pembelian_beras.gudang_id', '!=', $perjalanan->gudang_id)
                 ->exists();
             abort_if($berasDariGudangLain, 422, 'Beras pesanan disiapkan di gudang lain. Buat perjalanan dari gudang asal beras pesanan.');
+            // Panti harus berada di rute gudang perjalanan. Pengecualian: pesanan lama (sebelum 38 gudang)
+            // yang seluruh berasnya memang ditahan di gudang perjalanan ini, agar tetap bisa dikirim.
+            $pesananBerreservasiDiGudangIni = DB::table('reservasi_stok')
+                ->whereIn('transaksi_id', $ids)
+                ->where('status', 'active')
+                ->distinct()
+                ->count('transaksi_id');
+            abort_unless((int) $panti->gudang_id === (int) $perjalanan->gudang_id || $pesananBerreservasiDiGudangIni === $ids->count(), 422, 'Panti harus aktif dan berada pada rute gudang perjalanan.');
             abort_if($panti->kapasitas_penerimaan_kg === null || bccomp($jumlah, $panti->kapasitas_penerimaan_kg, 2) > 0, 422, 'Jumlah beras di titik melebihi kapasitas penerimaan panti per kunjungan.');
 
             $terpakai = DB::table('titik_pengiriman')->where('perjalanan_pengiriman_id', $perjalanan->id)->sum('jumlah_kg');
