@@ -126,6 +126,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/bank', [AdminController::class, 'storeBank'])->name('bank.store');
         Route::patch('/bank/{id}/aktif', [AdminController::class, 'setBankActive'])->whereNumber('id')->name('bank.active');
         Route::put('/pengaturan', [AdminController::class, 'setOperationalSettings'])->name('pengaturan.update');
+        Route::post('/wilayah/aktifkan-semua', [AdminController::class, 'activateAllRegions'])->name('wilayah.activate-all');
         Route::put('/wilayah/{id}', [AdminController::class, 'setRegion'])->whereNumber('id')->name('wilayah.update');
         Route::post('/harga-emas', [AdminController::class, 'storeGoldPrice'])->name('harga-emas.store');
         Route::put('/konten-publik', [AdminController::class, 'setLandingContent'])->name('konten.update');
