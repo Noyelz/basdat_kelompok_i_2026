@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\BatasCheckout;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -225,10 +226,7 @@ class AdminController extends Controller
             }
 
             foreach (DB::table('wilayah_layanan')->get(['id', 'hari_batas_fitrah', 'is_active']) as $wilayah) {
-                $batas = CarbonImmutable::parse($data['tanggal_idulfitri'].' 00:00:00', 'Asia/Jakarta')
-                    ->subDays($wilayah->hari_batas_fitrah)
-                    ->endOfDay()
-                    ->utc();
+                $batas = BatasCheckout::untuk($data['tanggal_idulfitri'], (int) $wilayah->hari_batas_fitrah);
 
                 DB::table('wilayah_layanan')->where('id', $wilayah->id)->update([
                     'batas_checkout_at' => $batas,
