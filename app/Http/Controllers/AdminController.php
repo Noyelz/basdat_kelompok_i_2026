@@ -317,6 +317,57 @@ class AdminController extends Controller
         return back()->with('success', 'Status wilayah dan tarif diperbarui.');
     }
 
+    /**
+     * Aktifkan sekaligus semua wilayah yang batas checkout-nya di masa depan dan punya tarif berlaku.
+     */
+    public function activateAllRegions(Request $request): RedirectResponse
+    {
+        [$aktif, $dilewati] = DB::transaction(function () use ($request): array {
+            $wilayah = DB::table('wilayah_layanan')->orderBy('id')->lockForUpdate()->get(['id', 'batas_checkout_at']);
+            $bertarif = DB::table('tarif_pengiriman')
+                ->whereNull('berlaku_sampai')
+                ->where('berlaku_mulai', '<=', now())
+                ->pluck('wilayah_layanan_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            $siap = $wilayah
+                ->filter(fn ($item) => $item->batas_checkout_at
+                    && CarbonImmutable::parse($item->batas_checkout_at)->isFuture()
+                    && in_array((int) $item->id, $bertarif, true))
+                ->pluck('id');
+
+            if ($siap->isEmpty()) {
+                return [0, $wilayah->count()];
+            }
+
+            DB::table('wilayah_layanan')->whereIn('id', $siap)->update(['is_active' => true, 'updated_at' => now()]);
+            DB::table('audit_log')->insert([
+                'actor_user_id' => $request->user()->id,
+                'aksi' => 'wilayah.diaktifkan_semua',
+                'jenis_objek' => 'wilayah_layanan',
+                'objek_id' => null,
+                'detail' => json_encode(['wilayah_ids' => $siap->values()->all()], JSON_THROW_ON_ERROR),
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+
+            return [$siap->count(), $wilayah->count() - $siap->count()];
+        });
+
+        if ($aktif === 0) {
+            throw ValidationException::withMessages([
+                'wilayah' => 'Belum ada wilayah yang bisa diaktifkan. Simpan tanggal Idulfitri di Pengaturan operasional terlebih dahulu.',
+            ]);
+        }
+
+        $pesan = "{$aktif} wilayah diaktifkan.";
+        if ($dilewati > 0) {
+            $pesan .= " {$dilewati} wilayah dilewati karena batas checkout belum diisi atau sudah lewat.";
+        }
+
+        return back()->with('success', $pesan);
+    }
+
     public function storeGoldPrice(Request $request): RedirectResponse
     {
         $data = $request->validate([

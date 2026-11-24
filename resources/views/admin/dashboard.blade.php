@@ -139,6 +139,11 @@
             @if (! ($pengaturan['tanggal_idulfitri'] ?? null))
                 <div class="app-alert app-alert-error">Tanggal Idulfitri belum disimpan. <a href="#pengaturan-operasional">Simpan pengaturan operasional</a> terlebih dahulu agar tenggat setiap wilayah dihitung.</div>
             @endif
+            <form method="POST" action="{{ route('admin.wilayah.activate-all') }}" style="margin: 0.75rem 0;">
+                @csrf
+                <button type="submit" class="btn-app btn-app-primary">Aktifkan semua wilayah yang siap</button>
+                <small style="display:block; margin-top: 0.35rem;">Mengaktifkan setiap wilayah yang batas checkout-nya belum lewat dan punya tarif berlaku. Wilayah lain dilewati.</small>
+            </form>
             @foreach ($wilayah as $zona)
                 <form method="POST" action="{{ route('admin.wilayah.update', $zona->id) }}" style="padding: 1rem 0; border-top: 1px solid #ddd;">
                     @csrf
