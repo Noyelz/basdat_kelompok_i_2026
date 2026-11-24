@@ -120,6 +120,45 @@ class FitrahCheckoutControllerTest extends TestCase
             ->assertSee('<span id="kebutuhan-beras">125,00</span>', escape: false);
     }
 
+    public function test_checkout_uses_only_rice_from_the_panti_province_warehouse(): void
+    {
+        $this->freezeTime();
+        $muzakki = User::factory()->create(['is_active' => true]);
+        $data = $this->createCheckoutData($muzakki);
+        $lotJatim = DB::table('lot_beras')->where('kode_lot', 'LOT-TEST')->value('id');
+        DB::table('lot_beras')->where('id', $lotJatim)->update(['jumlah_masuk_kg' => '10.00', 'sisa_kg' => '10.00']);
+        $gudangJabar = DB::table('gudang')->where('provinsi', 'Jawa Barat')->value('id');
+        $pembelianJabar = DB::table('pembelian_beras')->insertGetId([
+            'kode_pembelian' => 'BELI-JABAR',
+            'vendor_id' => DB::table('vendor')->value('id'),
+            'gudang_id' => $gudangJabar,
+            'dicatat_oleh' => $muzakki->id,
+            'tanggal_pembelian' => now()->subMonth()->toDateString(),
+            'status' => 'diterima',
+        ]);
+        DB::table('lot_beras')->insert([
+            'kode_lot' => 'LOT-JABAR',
+            'pembelian_beras_id' => $pembelianJabar,
+            'katalog_beras_id' => $data['katalog_beras_id'],
+            'jumlah_masuk_kg' => '200.00',
+            'sisa_kg' => '200.00',
+            'harga_beli_per_kg' => '12000.00',
+            'tanggal_masuk' => now()->subMonth()->toDateString(),
+        ]);
+
+        $ditolak = $this->actingAs($muzakki)->from(route('muzakki.fitrah'))
+            ->post(route('muzakki.fitrah.store'), [...$data, 'jumlah_jiwa' => 5]);
+
+        $ditolak->assertRedirectToRoute('muzakki.fitrah')
+            ->assertSessionHasErrors(['katalog_beras_id' => 'Stok beras ini di gudang wilayah panti tidak cukup untuk jumlah jiwa tersebut. Pilih jenis beras atau panti lain.']);
+        $this->assertNoOrderCreated();
+
+        $this->actingAs($muzakki)->post(route('muzakki.fitrah.store'), [...$data, 'jumlah_jiwa' => 4])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([(int) $lotJatim], DB::table('reservasi_stok')->pluck('lot_beras_id')->map(fn ($id) => (int) $id)->all());
+        $this->assertDatabaseHas('reservasi_stok', ['lot_beras_id' => $lotJatim, 'jumlah_kg' => '10.00', 'status' => 'active']);
+    }
+
     private function assertNoOrderCreated(): void
     {
         $this->assertDatabaseEmpty('transaksi_zakat');
