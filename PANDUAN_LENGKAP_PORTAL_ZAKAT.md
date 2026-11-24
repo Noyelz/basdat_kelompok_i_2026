@@ -97,11 +97,11 @@ flowchart TD
 
 Urutan ini menjelaskan pekerjaan yang dibutuhkan ketika database baru belum mempunyai data operasional.
 
-1. Migration membentuk tabel. Seeder mengisi daftar bank, gudang Surabaya, enam wilayah Jawa, tarif awal, dan tiga pengaturan numerik.
+1. Migration membentuk tabel. Seeder mengisi daftar bank, **38 gudang** (satu di ibu kota tiap provinsi; gudang Jawa Timur tetap `SBY-PUSAT`), 38 wilayah layanan dan tarif awalnya, serta tiga pengaturan numerik. Data provinsi ada di `database/data/provinsi.php`. Seeder aman dijalankan ulang: wilayah lama dipindahkan ke gudang provinsinya tanpa mengubah status aktifnya.
 2. Admin pertama dibuat melalui `CreateInitialAdmin`. Command meminta nama, email, dan kata sandi; kata sandi disimpan sebagai hash.
 3. Admin login dan membuat akun panitia. Kata sandi sementara diisi admin, minimum 12 karakter dengan huruf dan angka. Panitia harus menggantinya sebelum memakai panel.
 4. Admin mengisi tanggal Idulfitri untuk simulasi. Sistem menghitung batas checkout masing-masing wilayah.
-5. Admin mengaktifkan wilayah yang batas waktunya masih di masa depan dan mengatur tarif.
+5. Admin mengaktifkan wilayah yang batas waktunya masih di masa depan dan mengatur tarif. Tombol **Aktifkan semua wilayah yang siap** mengaktifkan sekaligus setiap wilayah yang tenggatnya belum lewat dan punya tarif berlaku.
 6. Untuk maal, command `app:sync-gold-price` mengambil harga emas dunia dan kurs rupiah otomatis setiap 09.30 WIB. Input manual admin tersedia sebagai cadangan. Data emas atau kurs lebih dari tujuh hari ditolak pada checkout.
 7. Panitia menambahkan vendor, jenis beras, dan penerimaan stok. Harga jenis beras baru belum bermakna sebelum lot pertama masuk.
 8. PJ mendaftarkan panti; panitia memeriksanya sebelum muzakki dapat memilihnya.
@@ -152,6 +152,8 @@ Contoh: panitia menerima 100 kg beras jenis A dari vendor X dengan harga beli Rp
 7. Harga katalog diperbarui menurut lot paling awal yang masih memiliki sisa dan persentase keuntungan.
 8. Jika harga penawaran berubah, `riwayat_harga_katalog` menyimpan riwayatnya.
 
+**Lot milik gudang tempat pembeliannya diterima** (`pembelian_beras.gudang_id`). Halaman Vendor & Gudang menampilkan tabel **Stok per gudang** (sisa lot, ditahan pesanan, tersedia) dengan filter gudang; tabel katalog lama kini berlabel "Total nasional".
+
 Satu pengiriman vendor berikutnya dengan harga berbeda membuat **lot baru**. Harga lot lama tetap. Penerimaan lewat form saat ini membuat pembelian dan satu lot sekaligus; skema memungkinkan satu pembelian mempunyai banyak lot, tetapi belum ada form pembelian dengan banyak baris barang.
 
 Faktur boleh PDF/gambar maksimum 5 MB. Faktur bisa dilengkapi belakangan jika belum ada. Endpoint saat ini menolak penggantian faktur yang sudah tersimpan.
@@ -160,11 +162,11 @@ Faktur boleh PDF/gambar maksimum 5 MB. Faktur bisa dilengkapi belakangan jika be
 
 1. Muzakki membuka halaman fitrah.
 2. Controller terlebih dahulu memproses sebagian pesanan pending yang kedaluwarsa.
-3. Katalog menampilkan jenis aktif yang stok tersedianya positif. Stok tersedia dihitung dari stok gudang dikurangi reservasi aktif.
+3. Muzakki memilih panti terlebih dahulu. Panti dilayani gudang provinsinya, dan pilihan beras mengikuti **stok tersedia di gudang tersebut** (`App\Support\StokGudang::tersedia`). Sebelum panti dipilih, pilihan beras terkunci.
 4. Pilihan panti hanya yang aktif, verified, punya mustahik layak, kapasitas dan jarak, serta wilayah aktif dengan batas checkout belum lewat.
 5. Muzakki memilih jumlah jiwa 1–50, beras, panti, dan opsional catatan doa.
 6. JavaScript membantu menandai jenis beras yang cukup. Server tetap memeriksa ulang karena orang lain dapat membuat pesanan bersamaan.
-7. `FitrahCheckoutController::store()` mengunci produk dan lot, memilih lot melalui FIFO, lalu menghitung biaya.
+7. `FitrahCheckoutController::store()` mengunci produk dan lot, memilih lot melalui FIFO **hanya dari gudang provinsi panti** (`StokGudang::lotFifo`), lalu menghitung biaya. Stok di gudang provinsi lain tidak dipakai walaupun total nasional cukup.
 8. Jika stok cukup, dibuat `transaksi_zakat`, `transaksi_fitrah`, satu atau beberapa `reservasi_stok`, dan `percobaan_pembayaran`.
 9. Harga, nama beras, bobot per jiwa, dan jarak disimpan sebagai snapshot.
 10. Muzakki diarahkan ke halaman pembayaran miliknya. Status awal pembayaran `pending`; penyaluran `menunggu_alokasi`.
@@ -310,7 +312,9 @@ flowchart LR
 
 Di lingkungan tugas, “stok fisik” berikut berarti **saldo persediaan yang dicatat di database pengembangan**, bukan klaim penghitungan gudang sungguhan.
 
-`stok tersedia = katalog_beras.stock - SUM(reservasi_stok.jumlah_kg yang statusnya active)`
+`stok tersedia di gudang G = SUM(lot_beras.sisa_kg untuk lot dari pembelian di G) − SUM(reservasi_stok.jumlah_kg berstatus active atas lot-lot itu)`
+
+Angka per gudang inilah yang menentukan boleh atau tidaknya checkout fitrah. `katalog_beras.stock` tetap ada sebagai **total nasional** semua gudang. Saat panitia menyusun perjalanan, pesanan yang berasnya ditahan di gudang lain ditolak, sehingga stok gudang yang salah tidak ikut berkurang.
 
 | Kejadian | Stok katalog | Reservasi aktif | Tersedia |
 | --- | ---: | ---: | ---: |
