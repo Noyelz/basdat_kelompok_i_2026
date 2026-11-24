@@ -16,7 +16,7 @@ use Throwable;
 
 class InventoryController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         $vendor = DB::table('vendor')
             ->select('id', 'nama', 'telp', 'email', 'alamat', 'is_active')
@@ -49,13 +49,39 @@ class InventoryController extends Controller
             ->orderBy('nama_beras')
             ->get();
 
+        // Stok per gudang: lot milik gudang tempat pembeliannya diterima (aturan sama dengan StokGudang::tersedia).
+        $filterGudang = $request->integer('gudang_id') ?: null;
+        $reservasiPerLot = DB::table('reservasi_stok')
+            ->where('status', 'active')
+            ->groupBy('lot_beras_id')
+            ->selectRaw('lot_beras_id, SUM(jumlah_kg) AS jumlah');
+        $stokGudang = DB::table('lot_beras')
+            ->join('pembelian_beras', 'pembelian_beras.id', '=', 'lot_beras.pembelian_beras_id')
+            ->join('gudang', 'gudang.id', '=', 'pembelian_beras.gudang_id')
+            ->join('katalog_beras', 'katalog_beras.id', '=', 'lot_beras.katalog_beras_id')
+            ->leftJoinSub($reservasiPerLot, 'reservasi', 'reservasi.lot_beras_id', '=', 'lot_beras.id')
+            ->when($filterGudang, fn ($query) => $query->where('gudang.id', $filterGudang))
+            ->groupBy('gudang.id', 'gudang.nama', 'gudang.provinsi', 'katalog_beras.id', 'katalog_beras.nama_beras')
+            ->orderBy('gudang.provinsi')
+            ->orderBy('katalog_beras.nama_beras')
+            ->selectRaw('gudang.id AS gudang_id, gudang.nama AS nama_gudang, gudang.provinsi, katalog_beras.id AS katalog_beras_id, katalog_beras.nama_beras, SUM(lot_beras.sisa_kg) AS sisa_kg, SUM(COALESCE(reservasi.jumlah, 0)) AS reservasi_kg')
+            ->get()
+            ->map(function ($baris) {
+                $baris->sisa_kg = bcadd((string) round((float) $baris->sisa_kg, 2), '0', 2);
+                $baris->reservasi_kg = bcadd((string) round((float) $baris->reservasi_kg, 2), '0', 2);
+                $baris->tersedia_kg = bcsub($baris->sisa_kg, $baris->reservasi_kg, 2);
+
+                return $baris;
+            });
+
         $lot = DB::table('lot_beras')
             ->join('katalog_beras', 'katalog_beras.id', '=', 'lot_beras.katalog_beras_id')
             ->join('pembelian_beras', 'pembelian_beras.id', '=', 'lot_beras.pembelian_beras_id')
             ->join('vendor', 'vendor.id', '=', 'pembelian_beras.vendor_id')
+            ->join('gudang', 'gudang.id', '=', 'pembelian_beras.gudang_id')
             ->orderByDesc('lot_beras.id')
             ->limit(30)
-            ->get(['lot_beras.*', 'katalog_beras.nama_beras', 'vendor.nama as nama_vendor']);
+            ->get(['lot_beras.*', 'katalog_beras.nama_beras', 'vendor.nama as nama_vendor', 'gudang.nama as nama_gudang']);
 
         $koreksi = DB::table('mutasi_stok')
             ->join('lot_beras', 'lot_beras.id', '=', 'mutasi_stok.lot_beras_id')
@@ -72,7 +98,7 @@ class InventoryController extends Controller
             ->limit(30)
             ->get(['pembelian_beras.id', 'pembelian_beras.kode_pembelian', 'pembelian_beras.nomor_faktur', 'pembelian_beras.bukti_path', 'pembelian_beras.tanggal_pembelian', 'vendor.nama as nama_vendor', 'gudang.nama as nama_gudang']);
 
-        return view('panitia.gudang', compact('vendor', 'gudang', 'katalog', 'lot', 'koreksi', 'pembelian'));
+        return view('panitia.gudang', compact('vendor', 'gudang', 'katalog', 'lot', 'koreksi', 'pembelian', 'stokGudang', 'filterGudang'));
     }
 
     public function storeVendor(Request $request): RedirectResponse
