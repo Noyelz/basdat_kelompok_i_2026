@@ -159,6 +159,53 @@ class FitrahCheckoutControllerTest extends TestCase
         $this->assertDatabaseHas('reservasi_stok', ['lot_beras_id' => $lotJatim, 'jumlah_kg' => '10.00', 'status' => 'active']);
     }
 
+    public function test_form_lists_rice_with_stock_in_any_selectable_warehouse_and_exposes_stock_per_warehouse(): void
+    {
+        $this->freezeTime();
+        $muzakki = User::factory()->create(['is_active' => true]);
+        $data = $this->createCheckoutData($muzakki);
+        $gudangJatim = (int) DB::table('gudang')->where('kode', 'SBY-PUSAT')->value('id');
+
+        $response = $this->actingAs($muzakki)->get(route('muzakki.fitrah'));
+
+        $response->assertOk()
+            ->assertSee('data-gudang="'.$gudangJatim.'"', false)
+            ->assertSee('Dikirim dari Gudang Pusat Surabaya')
+            ->assertSee('Pilih panti terlebih dahulu')
+            ->assertSee('Basmati')
+            ->assertViewHas('stokPerGudang', fn (array $stok) => $stok[$gudangJatim][$data['katalog_beras_id']] === '200.00');
+    }
+
+    public function test_rice_only_in_unrelated_warehouse_is_not_listed(): void
+    {
+        $this->freezeTime();
+        $muzakki = User::factory()->create(['is_active' => true]);
+        $this->createCheckoutData($muzakki);
+        $katalogPapua = DB::table('katalog_beras')->insertGetId(['nama_beras' => 'Beras Khusus Papua', 'harga_per_kg' => '15000.00', 'stock' => '50.00']);
+        $pembelian = DB::table('pembelian_beras')->insertGetId([
+            'kode_pembelian' => 'BELI-PAPUA',
+            'vendor_id' => DB::table('vendor')->value('id'),
+            'gudang_id' => DB::table('gudang')->where('provinsi', 'Papua')->value('id'),
+            'dicatat_oleh' => $muzakki->id,
+            'tanggal_pembelian' => now()->toDateString(),
+            'status' => 'diterima',
+        ]);
+        DB::table('lot_beras')->insert([
+            'kode_lot' => 'LOT-PAPUA',
+            'pembelian_beras_id' => $pembelian,
+            'katalog_beras_id' => $katalogPapua,
+            'jumlah_masuk_kg' => '50.00',
+            'sisa_kg' => '50.00',
+            'harga_beli_per_kg' => '14500.00',
+            'tanggal_masuk' => now()->toDateString(),
+        ]);
+
+        $this->actingAs($muzakki)->get(route('muzakki.fitrah'))
+            ->assertOk()
+            ->assertSee('Basmati')
+            ->assertDontSee('Beras Khusus Papua');
+    }
+
     private function assertNoOrderCreated(): void
     {
         $this->assertDatabaseEmpty('transaksi_zakat');
