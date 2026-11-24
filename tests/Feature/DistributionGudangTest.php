@@ -40,6 +40,50 @@ class DistributionGudangTest extends TestCase
         $this->assertDatabaseHas('alokasi_transaksi', ['transaksi_id' => $pesanan, 'status' => 'dijadwalkan']);
     }
 
+    public function test_legacy_order_reserved_in_old_warehouse_can_still_ship_from_that_warehouse(): void
+    {
+        // Pesanan lama ke panti Jawa Barat yang berasnya ditahan di Gudang Surabaya (sebelum wilayah Jawa Barat dipindah).
+        [$panitia, , $panti, $pesanan] = $this->siapkanPesananJabar(lotDi: 'Jawa Timur');
+        $perjalananSurabaya = DB::table('perjalanan_pengiriman')->insertGetId([
+            'kode_perjalanan' => 'TRIP-SBY',
+            'gudang_id' => $this->gudangId('Jawa Timur'),
+            'panitia_id' => $panitia->id,
+            'kendaraan' => 'Truk uji',
+            'kapasitas_kg' => '1000.00',
+            'jadwal_berangkat' => now()->addDay(),
+            'status' => 'direncanakan',
+        ]);
+
+        $this->actingAs($panitia)
+            ->post(route('panitia.titik.store'), ['perjalanan_id' => $perjalananSurabaya, 'yayasan_id' => $panti, 'transaksi_ids' => [$pesanan]])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('alokasi_transaksi', ['transaksi_id' => $pesanan, 'status' => 'dijadwalkan']);
+    }
+
+    public function test_panti_outside_trip_route_without_matching_reservation_is_rejected(): void
+    {
+        // Pesanan tanpa reservasi aktif tidak boleh memakai pengecualian rute.
+        [$panitia, , $panti, $pesanan] = $this->siapkanPesananJabar(lotDi: 'Jawa Timur');
+        DB::table('reservasi_stok')->where('transaksi_id', $pesanan)->update(['status' => 'cancelled']);
+        $perjalananSurabaya = DB::table('perjalanan_pengiriman')->insertGetId([
+            'kode_perjalanan' => 'TRIP-SBY',
+            'gudang_id' => $this->gudangId('Jawa Timur'),
+            'panitia_id' => $panitia->id,
+            'kendaraan' => 'Truk uji',
+            'kapasitas_kg' => '1000.00',
+            'jadwal_berangkat' => now()->addDay(),
+            'status' => 'direncanakan',
+        ]);
+
+        $this->actingAs($panitia)
+            ->post(route('panitia.titik.store'), ['perjalanan_id' => $perjalananSurabaya, 'yayasan_id' => $panti, 'transaksi_ids' => [$pesanan]])
+            ->assertStatus(422)
+            ->assertSee('Panti harus aktif dan berada pada rute gudang perjalanan.');
+        $this->assertDatabaseEmpty('alokasi_transaksi');
+    }
+
     /**
      * Perjalanan dari Gudang Jawa Barat ke panti Jawa Barat, dengan pesanan yang berasnya ditahan di gudang $lotDi.
      *
