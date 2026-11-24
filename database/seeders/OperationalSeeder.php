@@ -28,42 +28,39 @@ class OperationalSeeder extends Seeder
             ]);
         }
 
-        DB::table('gudang')->insertOrIgnore([
-            'kode' => 'SBY-PUSAT',
-            'nama' => 'Gudang Pusat Surabaya',
-            'provinsi' => 'Jawa Timur',
-            'kota_kabupaten' => 'Kota Surabaya',
-            'is_active' => true,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        foreach (require database_path('data/provinsi.php') as $data) {
+            $provinsi = $data['provinsi'];
 
-        $gudangId = DB::table('gudang')->where('kode', 'SBY-PUSAT')->value('id');
-
-        foreach ([
-            ['Jawa Timur', 5],
-            ['Jawa Tengah', 7],
-            ['DI Yogyakarta', 7],
-            ['Jawa Barat', 10],
-            ['DKI Jakarta', 10],
-            ['Banten', 10],
-        ] as [$provinsi, $hariBatas]) {
-            DB::table('wilayah_layanan')->insertOrIgnore([
-                'gudang_id' => $gudangId,
-                'nama' => $provinsi,
+            DB::table('gudang')->insertOrIgnore([
+                'kode' => $data['kode_gudang'],
+                'nama' => $data['kode_gudang'] === 'SBY-PUSAT' ? 'Gudang Pusat Surabaya' : 'Gudang '.$provinsi,
                 'provinsi' => $provinsi,
-                'hari_batas_fitrah' => $hariBatas,
-                'is_active' => false,
+                'kota_kabupaten' => $data['ibu_kota'],
+                'is_active' => true,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
+            $gudangId = DB::table('gudang')->where('kode', $data['kode_gudang'])->value('id');
 
-            $wilayahId = DB::table('wilayah_layanan')
-                ->where('gudang_id', $gudangId)
-                ->where('provinsi', $provinsi)
-                ->value('id');
+            // Wilayah lama (misalnya Jawa Barat di gudang Surabaya) dipindah ke gudang provinsinya;
+            // status aktif dan batas checkout dibiarkan agar data pengguna tidak berubah.
+            $wilayahId = DB::table('wilayah_layanan')->where('provinsi', $provinsi)->value('id');
+            if ($wilayahId) {
+                DB::table('wilayah_layanan')->where('id', $wilayahId)->where('gudang_id', '!=', $gudangId)
+                    ->update(['gudang_id' => $gudangId, 'updated_at' => $now]);
+            } else {
+                $wilayahId = DB::table('wilayah_layanan')->insertGetId([
+                    'gudang_id' => $gudangId,
+                    'nama' => $provinsi,
+                    'provinsi' => $provinsi,
+                    'hari_batas_fitrah' => $data['hari_batas_fitrah'],
+                    'is_active' => false,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
 
-            if (! DB::table('tarif_pengiriman')->where('wilayah_layanan_id', $wilayahId)->exists()) {
+            if (! DB::table('tarif_pengiriman')->where('wilayah_layanan_id', $wilayahId)->whereNull('berlaku_sampai')->exists()) {
                 DB::table('tarif_pengiriman')->insert([
                     'wilayah_layanan_id' => $wilayahId,
                     'biaya_tetap' => 3000,
