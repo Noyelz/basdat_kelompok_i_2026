@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\BatasCheckout;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -49,11 +50,17 @@ class OperationalSeeder extends Seeder
                 DB::table('wilayah_layanan')->where('id', $wilayahId)->where('gudang_id', '!=', $gudangId)
                     ->update(['gudang_id' => $gudangId, 'updated_at' => $now]);
             } else {
+                // Kalau tanggal Idulfitri sudah disimpan admin, wilayah baru langsung punya batas checkout
+                // (tetap nonaktif sampai admin mengaktifkannya).
+                $tanggalIdulfitri = DB::table('pengaturan_operasional')->where('kunci', 'tanggal_idulfitri')->value('nilai');
                 $wilayahId = DB::table('wilayah_layanan')->insertGetId([
                     'gudang_id' => $gudangId,
                     'nama' => $provinsi,
                     'provinsi' => $provinsi,
                     'hari_batas_fitrah' => $data['hari_batas_fitrah'],
+                    'batas_checkout_at' => $tanggalIdulfitri
+                        ? BatasCheckout::untuk($tanggalIdulfitri, (int) $data['hari_batas_fitrah'])
+                        : null,
                     'is_active' => false,
                     'created_at' => $now,
                     'updated_at' => $now,

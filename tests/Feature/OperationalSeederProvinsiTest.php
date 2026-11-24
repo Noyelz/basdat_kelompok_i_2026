@@ -78,6 +78,20 @@ class OperationalSeederProvinsiTest extends TestCase
         $this->assertSame(1, (int) DB::table('wilayah_layanan')->where('id', $jabar)->value('is_active'));
     }
 
+    public function test_new_regions_get_checkout_deadline_from_saved_idulfitri_date(): void
+    {
+        $this->travelTo('2026-11-24 10:00:00');
+        DB::table('pengaturan_operasional')->insert(['kunci' => 'tanggal_idulfitri', 'nilai' => '2027-03-10', 'satuan' => 'tanggal']);
+
+        $this->seed(OperationalSeeder::class);
+
+        $this->assertSame(0, DB::table('wilayah_layanan')->whereNull('batas_checkout_at')->count());
+        // Papua Pegunungan: H-14 → 24 Februari 2027 23:59:59 WIB = 16:59:59 UTC
+        $this->assertSame('2027-02-24 16:59:59', (string) DB::table('wilayah_layanan')->where('provinsi', 'Papua Pegunungan')->value('batas_checkout_at'));
+        // Jawa Timur: H-5 → 5 Maret 2027 23:59:59 WIB
+        $this->assertSame('2027-03-05 16:59:59', (string) DB::table('wilayah_layanan')->where('provinsi', 'Jawa Timur')->value('batas_checkout_at'));
+    }
+
     public function test_reference_file_matches_registration_province_names(): void
     {
         $data = require database_path('data/provinsi.php');
