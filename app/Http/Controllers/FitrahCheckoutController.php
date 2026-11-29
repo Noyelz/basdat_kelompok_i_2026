@@ -181,7 +181,6 @@ class FitrahCheckoutController extends Controller
                 'ongkir_snapshot' => $ongkir,
                 'total_nominal' => $total,
                 'mode_pembayaran' => 'simulation',
-                'metode_pembayaran' => 'QR simulasi',
                 'status_pembayaran' => 'pending',
                 'status_penyaluran' => 'menunggu_alokasi',
                 'qr_payload' => Crypt::encryptString($token),

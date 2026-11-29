@@ -56,6 +56,7 @@ class MaalCheckoutControllerTest extends TestCase
         $this->assertDatabaseHas('transaksi_zakat', [
             'id' => $transaksiId, 'user_id' => $user->id, 'yayasan_id' => $pantiId,
             'jenis_zakat' => 'mal', 'total_nominal' => '2500000.00', 'status_pembayaran' => 'pending',
+            'metode_pembayaran' => null, 'metode_pembayaran_id' => null,
         ]);
         $this->assertDatabaseHas('transaksi_mal', [
             'transaksi_id' => $transaksiId, 'total_harta_bersih' => '100000000.00',
