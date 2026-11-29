@@ -14,6 +14,7 @@ use App\Http\Controllers\MuzakkiController;
 use App\Http\Controllers\OperationalReportController;
 use App\Http\Controllers\PanitiaController;
 use App\Http\Controllers\PantiVerificationController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\SimulationPaymentController;
 use App\Http\Controllers\YayasanController;
 use Illuminate\Support\Facades\Auth;
@@ -26,6 +27,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.post');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1')->name('register.post');
+    Route::get('/lupa-kata-sandi', [PasswordResetController::class, 'showRequest'])->name('password.request');
+    Route::post('/lupa-kata-sandi', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1,lupa-sandi')->name('password.email');
+    Route::get('/reset-kata-sandi/{token}', [PasswordResetController::class, 'showReset'])->where('token', '[A-Za-z0-9]{64}')->name('password.reset');
 });
 
 Route::get('/muzakki/bayar-uji/{token}', [SimulationPaymentController::class, 'scan'])
