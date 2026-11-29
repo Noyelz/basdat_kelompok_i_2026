@@ -83,11 +83,11 @@
             <div class="card border-0 shadow-sm mb-4"><div class="card-body">
                 <fieldset>
                     <legend class="h5-title">Panti tujuan</legend>
-                    <p class="small text-muted">Panti terverifikasi dapat dipilih langsung atau sistem memilih acak dari panti layak yang belum menerima maal. Bila semuanya pernah menerima, pilihan tetap diacak.</p>
+                    <p class="small text-muted">Pilih panti sendiri, atau biarkan sistem memilih panti yang paling sedikit menerima uang per penerima.</p>
                     <div class="choice-grid mb-3">
                         <label class="choice-card">
                             <input type="radio" name="yayasan_id" value="" @checked(old('yayasan_id', '') === '')>
-                            <span><strong>Pilih otomatis</strong><small class="d-block">Acak di antara panti layak yang belum menerima maal.</small></span>
+                            <span><strong>Pilih otomatis</strong><small class="d-block">Panti yang paling sedikit menerima uang per penerima.</small>@if ($otomatis)<small class="d-block fw-bold text-success">Saat ini: {{ $otomatis->nama }}</small>@endif</span>
                         </label>
                         @foreach ($panti as $item)
                             @php($persen = (float) $item->maal_masuk > 0 ? (float) $item->maal_selesai / (float) $item->maal_masuk * 100 : null)
@@ -96,6 +96,7 @@
                                 <span>
                                     <strong>{{ $item->nama }}</strong><small class="d-block">Terverifikasi · {{ $item->kota_kabupaten }}, {{ $item->provinsi }} · {{ $item->jumlah_mustahik_layak }} penerima layak</small>
                                     @if ($item->kebutuhan_saat_ini)<small class="d-block">Kebutuhan: {{ $item->kebutuhan_saat_ini }}</small>@endif
+                                    @if ($permintaan->has($item->id))@include('partials.permintaan-panti', ['minta' => $permintaan[$item->id]])@endif
                                     <small class="d-block">Maal terkumpul Rp{{ number_format($item->maal_masuk, 2, ',', '.') }} · selesai Rp{{ number_format($item->maal_selesai, 2, ',', '.') }} · {{ $persen === null ? 'persentase belum ada data' : number_format($persen, 1, ',', '.') . '% selesai' }}</small>
                                 </span>
                             </label>

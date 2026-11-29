@@ -152,6 +152,29 @@
                     </form>
                 </div></section>
             @endif
+            @if ($yayasan->status_verif === 'verified' && $yayasan->is_active)
+                <section class="card border-0 shadow-sm mt-4"><div class="card-body">
+                    <h2 class="h5">Ajukan kebutuhan</h2>
+                    <p class="small text-muted">Isi beras, uang, atau keduanya. Setelah disetujui panitia, permintaan tampil bagi muzakki. Pengajuan baru menggantikan yang masih menunggu.</p>
+                    <form method="POST" action="{{ route('yayasan.permintaan.store') }}" class="row g-2">
+                        @csrf
+                        <div class="col-md-6"><label class="form-label">Beras (kg)</label><input type="number" min="0.01" step="0.01" name="beras_kg" class="form-control" value="{{ old('beras_kg') }}"></div>
+                        <div class="col-md-6"><label class="form-label">Uang (Rp)</label><input type="number" min="1" step="1" name="nominal" class="form-control" value="{{ old('nominal') }}"></div>
+                        <div class="col-12"><label class="form-label">Keterangan</label><textarea name="keterangan" class="form-control" rows="2" maxlength="1000" required>{{ old('keterangan') }}</textarea></div>
+                        <div class="col-12"><button class="btn btn-success" type="submit">Kirim permintaan</button></div>
+                    </form>
+                    @foreach ($permintaan as $minta)
+                        <div class="border-top pt-2 mt-3">
+                            <strong>{{ ['menunggu' => 'Menunggu pemeriksaan', 'disetujui' => 'Disetujui', 'ditolak' => 'Ditolak', 'ditutup' => 'Ditutup'][$minta->status] ?? $minta->status }}</strong>
+                            @include('partials.permintaan-panti', ['minta' => $minta])
+                            @if ($minta->catatan)<small class="d-block">Catatan panitia: {{ $minta->catatan }}</small>@endif
+                            @if (in_array($minta->status, ['menunggu', 'disetujui'], true))
+                                <form method="POST" action="{{ route('yayasan.permintaan.close', $minta->id) }}" class="mt-1">@csrf<button class="btn btn-sm btn-outline-danger" type="submit">Tutup permintaan</button></form>
+                            @endif
+                        </div>
+                    @endforeach
+                </div></section>
+            @endif
             <section class="card border-0 shadow-sm mt-4"><div class="card-body">
                 <h2 class="h5">Alokasi dan konfirmasi penerimaan</h2>
                 <p class="text-muted">Periksa jumlah yang diterima. Foto panitia dan foto PJ diperlukan sebelum penyaluran dianggap selesai dalam tugas ini.</p>

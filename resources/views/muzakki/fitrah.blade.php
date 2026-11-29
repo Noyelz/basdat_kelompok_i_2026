@@ -48,14 +48,17 @@
                 <fieldset class="col-12">
                     <legend class="h5-title">Pilih panti tujuan</legend>
                     <p class="small text-muted">Hanya panti terverifikasi dengan wilayah, jarak rute, dan kapasitas penerimaan yang siap ditampilkan.</p>
+                    <p class="small">Urutan panti dari yang paling sedikit menerima beras per penerima. <button type="button" id="pilih-otomatis" class="btn btn-sm btn-outline-success">Pilih otomatis</button></p>
                     <div class="choice-grid">
                         @foreach ($panti as $item)
                             @php($persen = (float) $item->fitrah_masuk > 0 ? (float) $item->fitrah_selesai / (float) $item->fitrah_masuk * 100 : null)
                             <label class="choice-card panti-choice" data-kapasitas="{{ $item->kapasitas_penerimaan_kg }}" data-gudang="{{ $item->gudang_id }}" data-nama-gudang="{{ $item->nama_gudang }}">
-                                <input type="radio" name="yayasan_id" value="{{ $item->id }}" @checked(old('yayasan_id') == $item->id) required>
+                                <input type="radio" name="yayasan_id" value="{{ $item->id }}" @checked(old('yayasan_id', $otomatisId) == $item->id) required>
                                 <span>
                                     <strong>{{ $item->nama }}</strong><small class="d-block">Terverifikasi · {{ $item->kota_kabupaten }}, {{ $item->provinsi }} · {{ $item->jumlah_mustahik_layak }} penerima layak</small>
                                     <small class="d-block">Dikirim dari {{ $item->nama_gudang }}</small>
+                                    <small class="panti-otomatis d-block fw-bold text-success" hidden>Dipilih otomatis: paling sedikit menerima beras</small>
+                                    @if ($permintaan->has($item->id))@include('partials.permintaan-panti', ['minta' => $permintaan[$item->id]])@endif
                                     <small class="d-block">Kapasitas per kunjungan: {{ number_format($item->kapasitas_penerimaan_kg, 2, ',', '.') }} kg · maksimal {{ min(50, (int) bcdiv($item->kapasitas_penerimaan_kg, $bobot, 0)) }} jiwa per pesanan</small>
                                     <small class="panti-status d-block"></small>
                                     @if ($item->kebutuhan_saat_ini)<small class="d-block">Kebutuhan: {{ $item->kebutuhan_saat_ini }}</small>@endif
@@ -101,11 +104,22 @@ const hargaPerGudang = @json($hargaPerGudang);
 let berasDipilihManual = @json(old('katalog_beras_id') !== null);
 const formatKg = (n) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
+let pantiDipilihManual = @json(old('yayasan_id') !== null);
+
+// Panti pertama (paling kekurangan) yang kapasitas dan stok gudangnya cukup.
+function pilihPantiOtomatis(kebutuhan) {
+    const cocok = pilihanPanti.find((kartu) => Number(kartu.dataset.kapasitas) * 100 >= Math.round(kebutuhan * 100)
+        && Object.values(stokPerGudang[kartu.dataset.gudang] || {}).some((stok) => Math.round(Number(stok) * 100) >= Math.round(kebutuhan * 100)));
+    for (const kartu of pilihanPanti) kartu.querySelector('.panti-otomatis').hidden = pantiDipilihManual || kartu !== cocok;
+    if (!pantiDipilihManual && cocok) cocok.querySelector('input').checked = true;
+}
+
 function perbaruiPilihanFitrah() {
     const jiwa = Number(jumlahJiwaFitrah.value);
     const kebutuhan = Number.isInteger(jiwa) && jiwa >= 1 && jiwa <= 50 ? jiwa * bobotFitrah : Infinity;
     document.getElementById('kebutuhan-beras').textContent = Number.isFinite(kebutuhan) ? formatKg(kebutuhan) : '—';
 
+    pilihPantiOtomatis(kebutuhan);
     // Stok beras mengikuti gudang provinsi panti yang dipilih.
     const pantiTerpilih = pilihanPanti.find((kartu) => kartu.querySelector('input').checked);
     const gudang = pantiTerpilih ? pantiTerpilih.dataset.gudang : null;
@@ -170,6 +184,15 @@ if (jumlahJiwaFitrah) {
     for (const kartu of pilihanBeras) {
         kartu.querySelector('input').addEventListener('change', () => { berasDipilihManual = true; });
     }
+    for (const kartu of pilihanPanti) {
+        // 'click' mendahului 'change', sehingga pilihan pengguna tidak ditimpa.
+        kartu.querySelector('input').addEventListener('click', () => { pantiDipilihManual = true; perbaruiPilihanFitrah(); });
+    }
+    document.getElementById('pilih-otomatis').addEventListener('click', () => {
+        pantiDipilihManual = false;
+        berasDipilihManual = false;
+        perbaruiPilihanFitrah();
+    });
     window.addEventListener('pageshow', perbaruiPilihanFitrah);
     perbaruiPilihanFitrah();
 }

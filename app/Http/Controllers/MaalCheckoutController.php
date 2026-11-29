@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PantiPrioritas;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,7 +53,10 @@ class MaalCheckoutController extends Controller
             ->map(fn ($item): array => [...(array) $item, 'sudah_haul' => false])
             ->all();
 
-        return view('muzakki.maal', compact('hargaEmas', 'hargaBerlaku', 'panti', 'draftSubjects'));
+        $otomatis = PantiPrioritas::urutkan($panti, 'mal')->first();
+        $permintaan = DB::table('permintaan_panti')->where('status', 'disetujui')->get()->keyBy('yayasan_id');
+
+        return view('muzakki.maal', compact('hargaEmas', 'hargaBerlaku', 'panti', 'draftSubjects', 'otomatis', 'permintaan'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -85,13 +89,7 @@ class MaalCheckoutController extends Controller
                 abort_unless($panti, 422, 'Panti pilihan belum memenuhi syarat.');
                 $otomatis = false;
             } else {
-                $pernahMenerima = DB::table('transaksi_zakat')
-                    ->where('jenis_zakat', 'mal')
-                    ->where('status_pembayaran', 'simulated_paid')
-                    ->distinct()
-                    ->pluck('yayasan_id');
-                $panti = (clone $pantiLayak)->whereNotIn('id', $pernahMenerima)->inRandomOrder()->first(['id'])
-                    ?? (clone $pantiLayak)->inRandomOrder()->first(['id']);
+                $panti = PantiPrioritas::urutkan((clone $pantiLayak)->get(['id', 'jumlah_mustahik_layak']), 'mal')->first();
                 abort_unless($panti, 422, 'Belum ada panti terverifikasi yang dapat dipilih.');
                 $otomatis = true;
             }

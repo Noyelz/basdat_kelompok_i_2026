@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TransaksiZakat;
+use App\Support\PantiPrioritas;
 use App\Support\StokGudang;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,7 +74,12 @@ class FitrahCheckoutController extends Controller
 
         $bobot = DB::table('pengaturan_operasional')->where('kunci', 'bobot_fitrah_per_jiwa_kg')->value('nilai');
 
-        return view('muzakki.fitrah', compact('beras', 'panti', 'bobot', 'stokPerGudang', 'hargaPerGudang'));
+        // Panti yang paling sedikit menerima beras per mustahik tampil dan dipilih lebih dulu.
+        $panti = PantiPrioritas::urutkan($panti, 'fitrah');
+        $otomatisId = $panti->first(fn ($item) => ! empty($stokPerGudang[(int) $item->gudang_id]))?->id;
+        $permintaan = DB::table('permintaan_panti')->where('status', 'disetujui')->get()->keyBy('yayasan_id');
+
+        return view('muzakki.fitrah', compact('beras', 'panti', 'bobot', 'stokPerGudang', 'hargaPerGudang', 'otomatisId', 'permintaan'));
     }
 
     public function store(Request $request): RedirectResponse
