@@ -463,6 +463,12 @@
             </div>
         @endif
 
+        @if(session('success'))
+            <div class="alert-error" style="background: #eef4e9; border-color: #c9dcbc; color: #325c1c;">
+                <span>{{ session('success') }}</span>
+            </div>
+        @endif
+
         <form action="{{ route('login', [], false) }}" method="POST">
             @csrf
             
@@ -487,6 +493,10 @@
                     </button>
                 </div>
             </div>
+
+            @if (\App\Support\ResetSandi::aktif())
+                <p style="text-align: right; margin: -6px 0 14px; font-size: 0.85rem;"><a href="{{ route('password.request', [], false) }}" class="auth-link">Lupa kata sandi?</a></p>
+            @endif
 
             <button type="submit" class="btn-submit">
                 Masuk Sekarang

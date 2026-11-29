@@ -192,6 +192,51 @@ class LupaKataSandiTest extends TestCase
         $this->assertTrue($user->fresh()->must_change_password);
     }
 
+    public function test_mailbox_lists_messages_with_warning(): void
+    {
+        $user = $this->buatAkun(['nama' => '<b>Budi</b>']);
+        $this->post(route('password.email'), ['email' => $user->email]);
+        $tautan = DB::table('kotak_surat_demo')->value('tautan');
+
+        $this->get(route('kotak-surat.index'))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('Khusus demo: halaman ini menggantikan email. Siapa pun yang membuka halaman ini bisa memakai link reset di dalamnya.')
+            ->assertSee($user->email)
+            ->assertSee($tautan, false)
+            ->assertSee('Buka link reset')
+            ->assertDontSee('<b>Budi</b>', false);
+    }
+
+    public function test_login_page_shows_forgot_link_when_enabled(): void
+    {
+        $this->get(route('login'))->assertOk()->assertSee('Lupa kata sandi?');
+    }
+
+    public function test_everything_is_hidden_when_disabled(): void
+    {
+        $user = $this->buatAkun();
+        config(['demo.mailbox' => false]);
+        $token = str_repeat('a', 64);
+
+        $this->get(route('password.request'))->assertNotFound();
+        $this->post(route('password.email'), ['email' => $user->email])->assertNotFound();
+        $this->get(route('password.reset', $token))->assertNotFound();
+        $this->post(route('password.update', $token), ['password' => 'SandiBaru123', 'password_confirmation' => 'SandiBaru123'])->assertNotFound();
+        $this->get(route('kotak-surat.index'))->assertNotFound();
+        $this->get(route('login'))->assertOk()->assertDontSee('Lupa kata sandi?');
+        $this->assertDatabaseEmpty('token_reset_sandi');
+        $this->assertDatabaseEmpty('kotak_surat_demo');
+    }
+
+    public function test_production_disables_the_feature_even_if_flag_is_on(): void
+    {
+        $this->app->detectEnvironment(fn () => 'production');
+
+        $this->get(route('kotak-surat.index'))->assertNotFound();
+        $this->get(route('password.request'))->assertNotFound();
+    }
+
     private function mintaToken(User $user): string
     {
         $this->post(route('password.email'), ['email' => $user->email]);

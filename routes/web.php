@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BankChangeRequestController;
+use App\Http\Controllers\DemoMailboxController;
 use App\Http\Controllers\DistributionController;
 use App\Http\Controllers\FitrahCheckoutController;
 use App\Http\Controllers\HandoverEvidenceController;
@@ -32,6 +33,8 @@ Route::middleware('guest')->group(function () {
     Route::get('/reset-kata-sandi/{token}', [PasswordResetController::class, 'showReset'])->where('token', '[A-Za-z0-9]{64}')->name('password.reset');
     Route::post('/reset-kata-sandi/{token}', [PasswordResetController::class, 'reset'])->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:5,1,reset-sandi')->name('password.update');
 });
+
+Route::get('/kotak-surat-demo', [DemoMailboxController::class, 'index'])->name('kotak-surat.index');
 
 Route::get('/muzakki/bayar-uji/{token}', [SimulationPaymentController::class, 'scan'])
     ->where('token', '[A-Za-z0-9]{64}')
