@@ -85,7 +85,7 @@
                     @if ($metode->kanal === 'va_bank')
                         <p class="mb-1">Nomor Virtual Account (dummy)</p>
                         <p class="h4"><span id="nomor-va">{{ $nomorVa }}</span></p>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText(document.getElementById('nomor-va').textContent).then(() => { this.textContent = 'Tersalin'; })">Salin</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="salinNomorVa(this)">Salin</button>
                     @else
                         <img src="{{ $qrDataUri }}" width="300" height="300" alt="QR menuju halaman konfirmasi pembayaran">
                         <p><a href="{{ $scanUrl }}" rel="noreferrer">Buka halaman QR</a></p>
@@ -103,3 +103,24 @@
     <a href="{{ route('muzakki.riwayat') }}" class="btn btn-outline-secondary">Lihat riwayat saya</a>
 </div></div>
 @endsection
+
+@push('scripts')
+<script>
+// navigator.clipboard hanya ada di localhost/https; di alamat lain nomor disorot lalu disalin cara lama.
+function salinNomorVa(tombol) {
+    const elemen = document.getElementById('nomor-va');
+    const selesai = () => { tombol.textContent = 'Tersalin'; };
+    const caraLama = () => {
+        const rentang = document.createRange();
+        rentang.selectNodeContents(elemen);
+        const pilihan = window.getSelection();
+        pilihan.removeAllRanges();
+        pilihan.addRange(rentang);
+        if (document.execCommand('copy')) selesai();
+        else tombol.textContent = 'Tekan Ctrl+C';
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(elemen.textContent).then(selesai, caraLama);
+    else caraLama();
+}
+</script>
+@endpush

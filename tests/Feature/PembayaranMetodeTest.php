@@ -64,8 +64,8 @@ class PembayaranMetodeTest extends TestCase
         DB::table('transaksi_zakat')->where('id', $id)->update(['status_pembayaran' => $status, 'metode_pembayaran' => 'VA_BNI', 'metode_pembayaran_id' => $this->metodeId('VA_BNI')]);
 
         $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'QRIS'])
-            ->assertStatus(422)
-            ->assertSee('Metode hanya dapat dipilih selagi pesanan menunggu pembayaran.');
+            ->assertRedirectToRoute('muzakki.payment.show', $id)
+            ->assertSessionHasErrors(['metode' => 'Metode hanya dapat dipilih selagi pesanan menunggu pembayaran.']);
 
         $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'metode_pembayaran' => 'VA_BNI']);
     }
@@ -76,7 +76,7 @@ class PembayaranMetodeTest extends TestCase
         [$muzakki, $id] = $this->buatPesananMenunggu();
         $this->travel(31)->minutes();
 
-        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'QRIS'])->assertStatus(422);
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'QRIS'])->assertSessionHasErrors('metode');
 
         $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'metode_pembayaran' => null]);
     }
@@ -252,6 +252,42 @@ class PembayaranMetodeTest extends TestCase
             ->assertSee('Simulasi — tidak ada uang yang ditransfer')
             ->assertSee('Metode: DANA')
             ->assertSee('Saya sudah bayar (simulasi)');
+    }
+
+    public function test_qr_page_cannot_pay_an_order_switched_to_virtual_account(): void
+    {
+        [$muzakki, $id, $token] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'VA_BCA']);
+        $pesan = 'Pesanan ini memakai Virtual Account. Bayar dari halaman pesanan.';
+
+        $this->get(route('muzakki.payment.scan', $token))
+            ->assertSee($pesan)
+            ->assertDontSee('Saya sudah bayar (simulasi)');
+        $this->post(route('muzakki.payment.pay', $token))->assertSessionHasErrors(['qr' => $pesan]);
+
+        $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'status_pembayaran' => 'pending']);
+    }
+
+    public function test_confirm_on_cancelled_order_without_method_reports_cancellation(): void
+    {
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.cancel', $id));
+
+        $this->actingAs($muzakki)->post(route('muzakki.payment.confirm', $id))
+            ->assertSessionHasErrors('qr')
+            ->assertSessionDoesntHaveErrors('metode');
+    }
+
+    public function test_method_deactivated_after_choosing_cannot_be_paid(): void
+    {
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'EW_OVO']);
+        DB::table('metode_pembayaran')->where('kode', 'EW_OVO')->update(['is_active' => false]);
+
+        $this->actingAs($muzakki)->post(route('muzakki.payment.confirm', $id))
+            ->assertSessionHasErrors(['metode' => 'Metode pembayaran tidak tersedia.']);
+
+        $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'status_pembayaran' => 'pending']);
     }
 
     private function metodeId(string $kode): int
