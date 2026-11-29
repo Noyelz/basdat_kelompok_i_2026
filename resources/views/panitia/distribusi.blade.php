@@ -34,14 +34,14 @@
     <form method="POST" action="{{ route('panitia.titik.store') }}">
         @csrf
         <div class="row g-3 mb-3">
-            <div class="col-md-6"><label class="form-label">Perjalanan direncanakan</label><select name="perjalanan_id" class="form-select" required><option value="">Pilih perjalanan</option>@foreach ($perjalanan->where('status', 'direncanakan') as $trip)<option value="{{ $trip->id }}">{{ $trip->kode_perjalanan }} · kapasitas {{ $trip->kapasitas_kg }} kg</option>@endforeach</select></div>
+            <div class="col-md-6"><label class="form-label">Perjalanan direncanakan</label><select name="perjalanan_id" class="form-select" required><option value="">Pilih perjalanan</option>@foreach ($perjalanan->where('status', 'direncanakan') as $trip)<option value="{{ $trip->id }}">{{ $trip->kode_perjalanan }} · {{ $namaGudang[$trip->gudang_id] ?? '—' }} · kapasitas {{ $trip->kapasitas_kg }} kg</option>@endforeach</select></div>
             <div class="col-md-6"><label class="form-label">Panti tujuan</label><select name="yayasan_id" class="form-select" required><option value="">Pilih panti</option>@foreach ($pesananFitrah->unique('yayasan_id') as $item)<option value="{{ $item->yayasan_id }}">{{ $item->nama_panti }}</option>@endforeach</select></div>
         </div>
-        <div class="table-responsive"><table class="table table-striped"><thead><tr><th>Pilih</th><th>Pesanan</th><th>Panti</th><th>Berat</th></tr></thead><tbody>
+        <div class="table-responsive"><table class="table table-striped"><thead><tr><th>Pilih</th><th>Pesanan</th><th>Panti</th><th>Gudang asal beras</th><th>Berat</th></tr></thead><tbody>
             @forelse ($pesananFitrah as $item)
-                <tr><td><input type="checkbox" name="transaksi_ids[]" value="{{ $item->id }}"></td><td>{{ $item->kode_transaksi }}</td><td>{{ $item->nama_panti }}</td><td>{{ $item->total_beras_kg }} kg</td></tr>
+                <tr><td><input type="checkbox" name="transaksi_ids[]" value="{{ $item->id }}"></td><td>{{ $item->kode_transaksi }}</td><td>{{ $item->nama_panti }}</td><td>{{ $gudangPesanan[$item->id] ?? '—' }}</td><td>{{ $item->total_beras_kg }} kg</td></tr>
             @empty
-                <tr><td colspan="4" class="text-muted">Belum ada pesanan fitrah dengan pembayaran tercatat yang menunggu alokasi.</td></tr>
+                <tr><td colspan="5" class="text-muted">Belum ada pesanan fitrah dengan pembayaran tercatat yang menunggu alokasi.</td></tr>
             @endforelse
         </tbody></table></div>
         <button class="btn btn-primary" type="submit" @disabled($pesananFitrah->isEmpty() || $perjalanan->where('status', 'direncanakan')->isEmpty())>Tambahkan titik & alokasi</button>

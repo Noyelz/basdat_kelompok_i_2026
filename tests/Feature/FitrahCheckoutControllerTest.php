@@ -151,7 +151,7 @@ class FitrahCheckoutControllerTest extends TestCase
             ->post(route('muzakki.fitrah.store'), [...$data, 'jumlah_jiwa' => 5]);
 
         $ditolak->assertRedirectToRoute('muzakki.fitrah')
-            ->assertSessionHasErrors(['katalog_beras_id' => 'Stok beras ini di gudang wilayah panti tidak cukup untuk jumlah jiwa tersebut. Pilih jenis beras atau panti lain.']);
+            ->assertSessionHasErrors(['katalog_beras_id' => 'Stok beras ini di Gudang Pusat Surabaya tidak cukup untuk jumlah jiwa tersebut. Pilih jenis beras atau panti lain.']);
         $this->assertNoOrderCreated();
 
         $this->actingAs($muzakki)->post(route('muzakki.fitrah.store'), [...$data, 'jumlah_jiwa' => 4])
@@ -174,7 +174,9 @@ class FitrahCheckoutControllerTest extends TestCase
             ->assertSee('Dikirim dari Gudang Pusat Surabaya')
             ->assertSee('Pilih panti terlebih dahulu')
             ->assertSee('Basmati')
-            ->assertViewHas('stokPerGudang', fn (array $stok) => $stok[$gudangJatim][$data['katalog_beras_id']] === '200.00');
+            ->assertViewHas('stokPerGudang', fn (array $stok) => $stok[$gudangJatim][$data['katalog_beras_id']] === '200.00')
+            // harga mulai = lot tertua di gudang (17000) + keuntungan 5%, bukan harga katalog nasional
+            ->assertViewHas('hargaPerGudang', fn (array $harga) => $harga[$gudangJatim][$data['katalog_beras_id']] === '17850.00');
     }
 
     public function test_rice_only_in_unrelated_warehouse_is_not_listed(): void

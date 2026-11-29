@@ -44,6 +44,29 @@ class StokGudangTest extends TestCase
         $this->assertSame([], StokGudang::tersedia($jatim));
     }
 
+    public function test_summary_uses_one_query_and_prices_from_oldest_available_lot_per_warehouse(): void
+    {
+        $this->seedProvinsi();
+        $jatim = $this->gudangId('Jawa Timur');
+        $papua = $this->gudangId('Papua');
+        $katalog = $this->buatKatalog();
+        $habisDitahan = $this->buatLot($jatim, $katalog, '5.00', '9000.00', '2026-01-01');
+        $this->buatLot($jatim, $katalog, '20.00', '13000.00', '2026-02-01');
+        $this->buatLot($papua, $katalog, '30.00', '15000.00', '2026-03-01');
+        $this->reservasi($this->buatPesananFitrah($this->buatPanti('Jawa Timur', 'Kota Surabaya'), $katalog, '5.00'), $habisDitahan, '5.00');
+
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+        $hasil = StokGudang::ringkasan([$jatim, $papua]);
+        $jumlahQuery = count(\Illuminate\Support\Facades\DB::getQueryLog());
+        \Illuminate\Support\Facades\DB::disableQueryLog();
+
+        $this->assertSame(1, $jumlahQuery);
+        $this->assertSame('20.00', $hasil[$jatim][$katalog]['tersedia']);
+        $this->assertSame('13000.00', bcadd((string) $hasil[$jatim][$katalog]['harga_beli'], '0', 2));
+        $this->assertSame('30.00', $hasil[$papua][$katalog]['tersedia']);
+        $this->assertSame('15000.00', bcadd((string) $hasil[$papua][$katalog]['harga_beli'], '0', 2));
+    }
+
     public function test_fifo_lots_only_come_from_the_requested_warehouse(): void
     {
         $this->seedProvinsi();

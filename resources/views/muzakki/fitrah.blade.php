@@ -68,12 +68,12 @@
                 </fieldset>
                 <fieldset class="col-12">
                     <legend class="h5-title">Pilih jenis beras</legend>
-                    <p class="small text-muted">Beras dikirim dari gudang provinsi panti yang dipilih, jadi stok mengikuti gudang tersebut. Urut dari harga katalog terendah; beras termurah yang stoknya cukup dipilih otomatis. Harga akhir bisa berubah bila pesanan memakai beberapa lot.</p>
+                    <p class="small text-muted">Beras dikirim dari gudang provinsi panti yang dipilih, jadi stok mengikuti gudang tersebut. Harga mengikuti gudang tersebut; beras termurah yang stoknya cukup dipilih otomatis. Harga akhir bisa berubah bila pesanan memakai beberapa lot.</p>
                     <div class="choice-grid" id="pilihan-beras">
                         @foreach ($beras as $item)
                             <label class="choice-card rice-choice" data-katalog="{{ $item->id }}">
                                 <input type="radio" name="katalog_beras_id" value="{{ $item->id }}" @checked(old('katalog_beras_id', $beras->first()->id) == $item->id) required>
-                                <span><strong>{{ $item->nama_beras }}</strong><small class="d-block">Mulai Rp{{ number_format($item->harga_per_kg, 2, ',', '.') }}/kg</small><small class="rice-status d-block">Pilih panti terlebih dahulu</small></span>
+                                <span><strong>{{ $item->nama_beras }}</strong><small class="rice-price d-block">Harga tampil setelah memilih panti</small><small class="rice-status d-block">Pilih panti terlebih dahulu</small></span>
                             </label>
                         @endforeach
                     </div>
@@ -96,6 +96,9 @@ const pilihanPanti = [...document.querySelectorAll('.panti-choice')];
 const tombolPesananFitrah = document.getElementById('buat-pesanan-fitrah');
 const bobotFitrah = @json((float) $bobot);
 const stokPerGudang = @json($stokPerGudang);
+const hargaPerGudang = @json($hargaPerGudang);
+// Pilihan beras yang dibuat pengguna (atau dipulihkan setelah validasi gagal) tidak ditimpa pilihan otomatis.
+let berasDipilihManual = @json(old('katalog_beras_id') !== null);
 const formatKg = (n) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
 function perbaruiPilihanFitrah() {
@@ -108,9 +111,14 @@ function perbaruiPilihanFitrah() {
     const gudang = pantiTerpilih ? pantiTerpilih.dataset.gudang : null;
     const namaGudang = pantiTerpilih ? pantiTerpilih.dataset.namaGudang : '';
     let pertamaCukup = null;
+    let hargaTermurah = Infinity;
     for (const kartu of pilihanBeras) {
         const radio = kartu.querySelector('input');
         const status = kartu.querySelector('.rice-status');
+        const harga = gudang ? Number((hargaPerGudang[gudang] || {})[kartu.dataset.katalog] || 0) : 0;
+        kartu.querySelector('.rice-price').textContent = harga
+            ? `Mulai Rp${formatKg(harga)}/kg`
+            : (gudang ? 'Tidak tersedia di gudang ini' : 'Harga tampil setelah memilih panti');
         if (!gudang) {
             radio.disabled = true;
             kartu.classList.add('choice-unavailable');
@@ -118,15 +126,19 @@ function perbaruiPilihanFitrah() {
             continue;
         }
         const tersedia = Number((stokPerGudang[gudang] || {})[kartu.dataset.katalog] || 0);
-        const cukup = tersedia >= kebutuhan;
+        const cukup = Math.round(tersedia * 100) >= Math.round(kebutuhan * 100);
         radio.disabled = !cukup;
         kartu.classList.toggle('choice-unavailable', !cukup);
         status.textContent = cukup
             ? `Tersedia ${formatKg(tersedia)} kg di ${namaGudang}`
             : `Stok belum cukup di ${namaGudang} (tersedia ${formatKg(tersedia)} kg)`;
-        if (cukup && !pertamaCukup) pertamaCukup = radio;
+        if (cukup && harga < hargaTermurah) {
+            hargaTermurah = harga;
+            pertamaCukup = radio;
+        }
     }
-    if (!pilihanBeras.some((kartu) => kartu.querySelector('input:checked:not(:disabled)')) && pertamaCukup) {
+    const adaPilihanSah = pilihanBeras.some((kartu) => kartu.querySelector('input:checked:not(:disabled)'));
+    if ((!berasDipilihManual || !adaPilihanSah) && pertamaCukup) {
         pertamaCukup.checked = true;
     }
     let adaPantiCukup = false;
@@ -154,6 +166,9 @@ if (jumlahJiwaFitrah) {
     jumlahJiwaFitrah.addEventListener('change', perbaruiPilihanFitrah);
     for (const kartu of pilihanPanti) {
         kartu.querySelector('input').addEventListener('change', perbaruiPilihanFitrah);
+    }
+    for (const kartu of pilihanBeras) {
+        kartu.querySelector('input').addEventListener('change', () => { berasDipilihManual = true; });
     }
     window.addEventListener('pageshow', perbaruiPilihanFitrah);
     perbaruiPilihanFitrah();
