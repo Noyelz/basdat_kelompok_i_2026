@@ -58,6 +58,7 @@ class FitrahCheckoutControllerTest extends TestCase
             'jumlah_jiwa' => 15,
             'total_beras_kg' => '37.50',
         ]);
+        $this->assertDatabaseHas('transaksi_zakat', ['id' => $transaksiId, 'metode_pembayaran' => null, 'metode_pembayaran_id' => null]);
         $this->assertDatabaseHas('reservasi_stok', ['transaksi_id' => $transaksiId, 'jumlah_kg' => '37.50', 'status' => 'active']);
         $this->assertDatabaseHas('percobaan_pembayaran', ['transaksi_id' => $transaksiId, 'status' => 'pending']);
     }

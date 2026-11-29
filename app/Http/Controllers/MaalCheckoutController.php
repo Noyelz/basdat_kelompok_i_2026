@@ -137,7 +137,6 @@ class MaalCheckoutController extends Controller
                 'ongkir_snapshot' => 0,
                 'total_nominal' => $agregat['zakat_wajib'],
                 'mode_pembayaran' => 'simulation',
-                'metode_pembayaran' => 'QR simulasi',
                 'status_pembayaran' => 'pending',
                 'status_penyaluran' => 'menunggu_alokasi',
                 'qr_payload' => Crypt::encryptString($token),
