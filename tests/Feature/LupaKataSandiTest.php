@@ -229,9 +229,11 @@ class LupaKataSandiTest extends TestCase
         $this->assertDatabaseEmpty('kotak_surat_demo');
     }
 
-    public function test_production_disables_the_feature_even_if_flag_is_on(): void
+    #[TestWith(['production'])]
+    #[TestWith(['staging'])]
+    public function test_only_local_environments_can_use_the_feature_even_if_flag_is_on(string $lingkungan): void
     {
-        $this->app->detectEnvironment(fn () => 'production');
+        $this->app->detectEnvironment(fn () => $lingkungan);
 
         $this->get(route('kotak-surat.index'))->assertNotFound();
         $this->get(route('password.request'))->assertNotFound();

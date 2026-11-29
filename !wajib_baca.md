@@ -11,7 +11,7 @@
 
 # 📖 Handout & Dokumentasi Desain Database: Sistem Pengelolaan Zakat
 
-> **Lupa kata sandi dan Kotak Surat Demo — 29 November 2026:** Muzakki, PJ panti, dan panitia bisa mereset kata sandi lewat link yang tampil di `/kotak-surat-demo` (khusus demo lokal, aktif bila `.env` berisi `DEMO_MAILBOX=true`; jangan dinyalakan di server publik). Admin tetap di-reset lewat `php artisan tinker`. Ada tabel baru `token_reset_sandi` dan `kotak_surat_demo`: cadangkan database lalu jalankan `php artisan migrate`. Rinciannya di panduan bagian 3.2.
+> **Lupa kata sandi dan Kotak Surat Demo — 29 November 2026:** Muzakki, PJ panti, dan panitia bisa mereset kata sandi lewat link yang tampil di `/kotak-surat-demo` (khusus demo lokal: isi `DEMO_MAILBOX=true` di `.env` laptop sendiri; bawaannya `false` dan hanya bekerja pada `APP_ENV=local`). Admin tetap di-reset lewat `php artisan tinker`. Ada tabel baru `token_reset_sandi` dan `kotak_surat_demo`: cadangkan database lalu jalankan `php artisan migrate`. Rinciannya di panduan bagian 3.2.
 
 > **Metode pembayaran simulasi — 29 November 2026:** Muzakki memilih QRIS, Virtual Account bank, atau e-wallet di halaman pembayaran (tanpa transfer uang). Ada tabel baru `metode_pembayaran` dan kolom `transaksi_zakat.metode_pembayaran_id`; pesanan lama yang sudah selesai dicatat sebagai QRIS. Anggota tim yang punya database lama: cadangkan dulu, lalu jalankan `php artisan migrate`. Rinciannya di panduan bagian 3.6.
 

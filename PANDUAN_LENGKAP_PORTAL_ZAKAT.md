@@ -125,7 +125,7 @@ Urutan ini menjelaskan pekerjaan yang dibutuhkan ketika database baru belum memp
 
 **Lupa kata sandi (muzakki, PJ panti, panitia):** tautan di halaman login → isi email → link reset muncul di **Kotak Surat Demo** (`/kotak-surat-demo`) → buat kata sandi baru (minimal 10 karakter, huruf dan angka) → login. Jawaban sistem sama untuk email terdaftar maupun tidak. Link berlaku 60 menit, sekali pakai, dan link lama batal bila meminta lagi. Token hanya disimpan sebagai hash di `token_reset_sandi`; reset tercatat di `audit_log`.
 
-Fitur ini hanya aktif bila `.env` berisi `DEMO_MAILBOX=true` dan aplikasi bukan `production`. **Khusus demo:** siapa pun yang membuka Kotak Surat Demo bisa memakai link reset di dalamnya, jadi jangan dinyalakan di server publik. Link memakai `APP_URL`.
+Fitur ini hanya aktif bila `.env` berisi `DEMO_MAILBOX=true` (bawaan `.env.example` adalah `false`) dan `APP_ENV` bernilai `local` atau `testing`. **Khusus demo:** siapa pun yang membuka Kotak Surat Demo bisa memakai link reset di dalamnya, jadi jangan dinyalakan di server publik. Link memakai `APP_URL`.
 
 **Reset kata sandi admin** (tidak lewat web): jalankan `php artisan tinker`, lalu
 

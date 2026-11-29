@@ -19,7 +19,8 @@ class ResetSandi
 
     public static function aktif(): bool
     {
-        return config('demo.mailbox') && ! app()->isProduction();
+        // Hanya di komputer pengembang/pengujian; server mana pun di luar itu selalu mati.
+        return config('demo.mailbox') && app()->environment('local', 'testing');
     }
 
     public static function bolehReset(User $user): bool
