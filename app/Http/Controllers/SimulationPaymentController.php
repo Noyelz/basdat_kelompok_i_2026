@@ -24,7 +24,14 @@ class SimulationPaymentController extends Controller
         $qrDataUri = null;
         $scanUrl = null;
 
-        if ($pesanan->status_pembayaran === 'pending') {
+        $metode = $pesanan->metode_pembayaran_id
+            ? DB::table('metode_pembayaran')->where('id', $pesanan->metode_pembayaran_id)->first()
+            : null;
+        $daftarMetode = DB::table('metode_pembayaran')->where('is_active', true)->orderBy('urutan')->get()->groupBy('kanal');
+        $nomorVa = $metode ? PembayaranSimulasi::nomorVa($metode->kode, $id) : null;
+
+        // QR hanya untuk QRIS dan e-wallet; Virtual Account memakai nomor VA.
+        if ($pesanan->status_pembayaran === 'pending' && $metode && $metode->kanal !== 'va_bank') {
             $token = Crypt::decryptString($pesanan->qr_payload);
             $scanUrl = route('muzakki.payment.scan', $token);
             $qrDataUri = (new SvgWriter)->write(new QrCode($scanUrl))->getDataUri();
@@ -45,7 +52,7 @@ class SimulationPaymentController extends Controller
                 ->get(['hubungan', 'nama_tampilan', 'tabungan', 'emas_gram', 'investasi', 'aset_dagang', 'piutang', 'utang', 'tanggal_haul', 'sudah_haul', 'harta_bersih', 'nisab_snapshot', 'zakat_wajib'])
             : collect();
 
-        return view('muzakki.payment', compact('pesanan', 'qrDataUri', 'scanUrl', 'bukti', 'pemilikMaal'));
+        return view('muzakki.payment', compact('pesanan', 'qrDataUri', 'scanUrl', 'bukti', 'pemilikMaal', 'metode', 'daftarMetode', 'nomorVa'));
     }
 
     public function scan(string $token): Response

@@ -189,6 +189,71 @@ class PembayaranMetodeTest extends TestCase
         $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'status_pembayaran' => 'simulated_paid', 'metode_pembayaran' => 'EW_DANA']);
     }
 
+    public function test_pending_page_without_method_shows_choices_but_no_pay_button(): void
+    {
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+
+        $this->actingAs($muzakki)->get(route('muzakki.payment.show', $id))
+            ->assertOk()
+            ->assertSee('Simulasi — tidak ada uang yang ditransfer')
+            ->assertSee('QRIS')
+            ->assertSee('Transfer Bank (Virtual Account)')
+            ->assertSee('E-Wallet')
+            ->assertSee('Pakai metode ini')
+            ->assertSee('Pilih metode pembayaran terlebih dahulu.')
+            ->assertDontSee('Saya sudah bayar (simulasi)')
+            ->assertDontSee('data:image/svg+xml', false);
+    }
+
+    public function test_va_page_shows_number_without_qr(): void
+    {
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'VA_MANDIRI']);
+
+        $this->actingAs($muzakki)->get(route('muzakki.payment.show', $id))
+            ->assertSee('Virtual Account Mandiri')
+            ->assertSee(PembayaranSimulasi::nomorVa('VA_MANDIRI', $id))
+            ->assertSee('Salin')
+            ->assertSee('Saya sudah bayar (simulasi)')
+            ->assertDontSee('data:image/svg+xml', false);
+    }
+
+    #[TestWith(['QRIS', 'QRIS'])]
+    #[TestWith(['EW_GOPAY', 'GoPay'])]
+    public function test_qris_and_ewallet_pages_show_qr(string $kode, string $nama): void
+    {
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => $kode]);
+
+        $this->actingAs($muzakki)->get(route('muzakki.payment.show', $id))
+            ->assertSee('Metode: '.$nama)
+            ->assertSee('data:image/svg+xml', false)
+            ->assertSee('Saya sudah bayar (simulasi)');
+    }
+
+    public function test_paid_page_shows_used_method(): void
+    {
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'VA_BNI']);
+        $this->actingAs($muzakki)->post(route('muzakki.payment.confirm', $id));
+
+        $this->actingAs($muzakki)->get(route('muzakki.payment.show', $id))
+            ->assertSee('Metode: Virtual Account BNI')
+            ->assertDontSee('Pakai metode ini')
+            ->assertDontSee('Saya sudah bayar (simulasi)');
+    }
+
+    public function test_scan_page_shows_label_and_method(): void
+    {
+        [$muzakki, $id, $token] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'EW_DANA']);
+
+        $this->get(route('muzakki.payment.scan', $token))
+            ->assertSee('Simulasi — tidak ada uang yang ditransfer')
+            ->assertSee('Metode: DANA')
+            ->assertSee('Saya sudah bayar (simulasi)');
+    }
+
     private function metodeId(string $kode): int
     {
         return (int) DB::table('metode_pembayaran')->where('kode', $kode)->value('id');
