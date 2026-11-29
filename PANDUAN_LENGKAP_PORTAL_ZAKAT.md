@@ -97,11 +97,11 @@ flowchart TD
 
 Urutan ini menjelaskan pekerjaan yang dibutuhkan ketika database baru belum mempunyai data operasional.
 
-1. Migration membentuk tabel. Seeder mengisi daftar bank, gudang Surabaya, enam wilayah Jawa, tarif awal, dan tiga pengaturan numerik.
+1. Migration membentuk tabel. Seeder mengisi daftar bank, **38 gudang** (satu di ibu kota tiap provinsi; gudang Jawa Timur tetap `SBY-PUSAT`), 38 wilayah layanan dan tarif awalnya, serta tiga pengaturan numerik. Data provinsi ada di `database/data/provinsi.php`. Seeder aman dijalankan ulang: wilayah lama dipindahkan ke gudang provinsinya tanpa mengubah status aktifnya.
 2. Admin pertama dibuat melalui `CreateInitialAdmin`. Command meminta nama, email, dan kata sandi; kata sandi disimpan sebagai hash.
 3. Admin login dan membuat akun panitia. Kata sandi sementara diisi admin, minimum 12 karakter dengan huruf dan angka. Panitia harus menggantinya sebelum memakai panel.
 4. Admin mengisi tanggal Idulfitri untuk simulasi. Sistem menghitung batas checkout masing-masing wilayah.
-5. Admin mengaktifkan wilayah yang batas waktunya masih di masa depan dan mengatur tarif.
+5. Admin mengaktifkan wilayah yang batas waktunya masih di masa depan dan mengatur tarif. Tombol **Aktifkan semua wilayah yang siap** mengaktifkan sekaligus setiap wilayah yang tenggatnya belum lewat dan punya tarif berlaku.
 6. Untuk maal, command `app:sync-gold-price` mengambil harga emas dunia dan kurs rupiah otomatis setiap 09.30 WIB. Input manual admin tersedia sebagai cadangan. Data emas atau kurs lebih dari tujuh hari ditolak pada checkout.
 7. Panitia menambahkan vendor, jenis beras, dan penerimaan stok. Harga jenis beras baru belum bermakna sebelum lot pertama masuk.
 8. PJ mendaftarkan panti; panitia memeriksanya sebelum muzakki dapat memilihnya.
@@ -122,6 +122,18 @@ Urutan ini menjelaskan pekerjaan yang dibutuhkan ketika database baru belum memp
 **Login:** `Auth::attempt()` menggunakan email, password, dan syarat `is_active=true`. Model `User` memberitahu Laravel bahwa kolom hash bernama `pass_hash`, bukan `password`.
 
 **Logout:** session diakhiri dan token CSRF diperbarui. Akun/database tidak dihapus.
+
+**Lupa kata sandi (muzakki, PJ panti, panitia):** tautan di halaman login → isi email → link reset muncul di **Kotak Surat Demo** (`/kotak-surat-demo`) → buat kata sandi baru (minimal 10 karakter, huruf dan angka) → login. Jawaban sistem sama untuk email terdaftar maupun tidak. Link berlaku 60 menit, sekali pakai, dan link lama batal bila meminta lagi. Token hanya disimpan sebagai hash di `token_reset_sandi`; reset tercatat di `audit_log`.
+
+Fitur ini hanya aktif bila `.env` berisi `DEMO_MAILBOX=true` (bawaan `.env.example` adalah `false`) dan `APP_ENV` bernilai `local` atau `testing`. **Khusus demo:** siapa pun yang membuka Kotak Surat Demo bisa memakai link reset di dalamnya, jadi jangan dinyalakan di server publik. Link memakai `APP_URL`.
+
+**Reset kata sandi admin** (tidak lewat web): jalankan `php artisan tinker`, lalu
+
+~~~php
+$u = App\Models\User::where('email', 'admin@contoh.com')->first();
+$u->pass_hash = Hash::make('KataSandiBaru123');
+$u->save();
+~~~
 
 ### 3.3 Pendaftaran dan verifikasi panti
 
@@ -152,6 +164,8 @@ Contoh: panitia menerima 100 kg beras jenis A dari vendor X dengan harga beli Rp
 7. Harga katalog diperbarui menurut lot paling awal yang masih memiliki sisa dan persentase keuntungan.
 8. Jika harga penawaran berubah, `riwayat_harga_katalog` menyimpan riwayatnya.
 
+**Lot milik gudang tempat pembeliannya diterima** (`pembelian_beras.gudang_id`). Halaman Vendor & Gudang menampilkan tabel **Stok per gudang** (sisa lot, ditahan pesanan, tersedia) dengan filter gudang; tabel katalog lama kini berlabel "Total nasional".
+
 Satu pengiriman vendor berikutnya dengan harga berbeda membuat **lot baru**. Harga lot lama tetap. Penerimaan lewat form saat ini membuat pembelian dan satu lot sekaligus; skema memungkinkan satu pembelian mempunyai banyak lot, tetapi belum ada form pembelian dengan banyak baris barang.
 
 Faktur boleh PDF/gambar maksimum 5 MB. Faktur bisa dilengkapi belakangan jika belum ada. Endpoint saat ini menolak penggantian faktur yang sudah tersimpan.
@@ -160,18 +174,29 @@ Faktur boleh PDF/gambar maksimum 5 MB. Faktur bisa dilengkapi belakangan jika be
 
 1. Muzakki membuka halaman fitrah.
 2. Controller terlebih dahulu memproses sebagian pesanan pending yang kedaluwarsa.
-3. Katalog menampilkan jenis aktif yang stok tersedianya positif. Stok tersedia dihitung dari stok gudang dikurangi reservasi aktif.
+3. Muzakki memilih panti terlebih dahulu. Panti dilayani gudang provinsinya, dan pilihan beras mengikuti **stok tersedia di gudang tersebut** (`App\Support\StokGudang::tersedia`). Sebelum panti dipilih, pilihan beras terkunci.
 4. Pilihan panti hanya yang aktif, verified, punya mustahik layak, kapasitas dan jarak, serta wilayah aktif dengan batas checkout belum lewat.
 5. Muzakki memilih jumlah jiwa 1–50, beras, panti, dan opsional catatan doa.
 6. JavaScript membantu menandai jenis beras yang cukup. Server tetap memeriksa ulang karena orang lain dapat membuat pesanan bersamaan.
-7. `FitrahCheckoutController::store()` mengunci produk dan lot, memilih lot melalui FIFO, lalu menghitung biaya.
+7. `FitrahCheckoutController::store()` mengunci produk dan lot, memilih lot melalui FIFO **hanya dari gudang provinsi panti** (`StokGudang::lotFifo`), lalu menghitung biaya. Stok di gudang provinsi lain tidak dipakai walaupun total nasional cukup.
 8. Jika stok cukup, dibuat `transaksi_zakat`, `transaksi_fitrah`, satu atau beberapa `reservasi_stok`, dan `percobaan_pembayaran`.
 9. Harga, nama beras, bobot per jiwa, dan jarak disimpan sebagai snapshot.
 10. Muzakki diarahkan ke halaman pembayaran miliknya. Status awal pembayaran `pending`; penyaluran `menunggu_alokasi`.
 
 **Pada tahap ini stok belum keluar gudang.** Reservasi hanya mengurangi bagian yang ditawarkan kepada orang lain. Satu pesanan bisa memakai beberapa lot bila lot tertua tidak mencukupi.
 
-### 3.6 QR simulasi, termasuk scan dari HP tanpa login
+### 3.6 Pembayaran simulasi: QRIS, Virtual Account, dan e-wallet
+
+Muzakki memilih metode di halaman detail pesanan (`POST muzakki.payment.method`) dan boleh menggantinya selagi pesanan masih `pending`. Daftar metode ada di tabel referensi `metode_pembayaran` (diisi migration): QRIS; VA BSI, BRI, BNI, Mandiri, BCA; GoPay, OVO, DANA, ShopeePay. Pilihan disimpan di `transaksi_zakat.metode_pembayaran_id` (dan kodenya di `metode_pembayaran`).
+
+| Kanal | Yang tampil |
+| --- | --- |
+| QRIS dan e-wallet | QR berisi tautan halaman scan publik |
+| Virtual Account | Nomor VA dummy (prefiks bank + id transaksi 12 digit) dan tombol salin; disimpan di `payment_gateway_ref` |
+
+Semua kanal diakhiri tombol **Saya sudah bayar (simulasi)** (`POST muzakki.payment.confirm`) dan halaman selalu bertanda "Simulasi — tidak ada uang yang ditransfer". Pembayaran lewat scan tanpa memilih metode dicatat sebagai QRIS. Logika pencatatan ada di `App\Support\PembayaranSimulasi::catat` (kunci baris, tidak bisa membayar dua kali, batas 30 menit). Tidak ada input nomor kartu, PIN, atau rekening.
+
+#### Halaman scan QR, termasuk dari HP tanpa login
 
 Ada dua halaman yang berbeda:
 
@@ -310,7 +335,9 @@ flowchart LR
 
 Di lingkungan tugas, “stok fisik” berikut berarti **saldo persediaan yang dicatat di database pengembangan**, bukan klaim penghitungan gudang sungguhan.
 
-`stok tersedia = katalog_beras.stock - SUM(reservasi_stok.jumlah_kg yang statusnya active)`
+`stok tersedia di gudang G = SUM(lot_beras.sisa_kg untuk lot dari pembelian di G) − SUM(reservasi_stok.jumlah_kg berstatus active atas lot-lot itu)`
+
+Angka per gudang inilah yang menentukan boleh atau tidaknya checkout fitrah. `katalog_beras.stock` tetap ada sebagai **total nasional** semua gudang. Saat panitia menyusun perjalanan, pesanan yang berasnya ditahan di gudang lain ditolak, sehingga stok gudang yang salah tidak ikut berkurang.
 
 | Kejadian | Stok katalog | Reservasi aktif | Tersedia |
 | --- | ---: | ---: | ---: |
@@ -1021,10 +1048,11 @@ Header bersama fitrah dan maal: siapa memesan, panti mana, total, komponen harga
 | `ongkir_snapshot` | `decimal(18,2)` | Tidak | Ongkir checkout fitrah yang tetap pada transaksi lama. |
 | `total_nominal` | `decimal(18,2)` | Tidak | Total tagihan rupiah: seluruh komponen fitrah atau total zakat wajib maal. |
 | `mode_pembayaran` | `varchar(20)` | Tidak | Mode alur aktif simulation; belum ada gateway uang nyata. |
-| `metode_pembayaran` | `varchar(50)` | Ya | Label metode QR simulasi pada alur saat ini. |
+| `metode_pembayaran` | `varchar(50)` | Ya | Kode metode yang dipilih (mis. QRIS, VA_BCA); null bila belum dipilih. |
+| `metode_pembayaran_id` | `bigint unsigned` | Ya | FK ke `metode_pembayaran`; dasar analisis metode bayar (DW 3). |
 | `status_pembayaran` | `varchar(25)` | Tidak | pending, simulated_paid, cancelled, expired pada alur aktif. |
 | `status_penyaluran` | `varchar(30)` | Tidak | Keadaan pekerjaan penyaluran, terpisah dari pembayaran. |
-| `payment_gateway_ref` | `varchar(100)` | Ya | Tempat referensi gateway yang belum digunakan integrasi nyata. |
+| `payment_gateway_ref` | `varchar(100)` | Ya | Nomor Virtual Account dummy bila metode VA; belum ada integrasi gateway nyata. |
 | `qr_payload` | `text` | Ya | Token acak terenkripsi untuk membentuk tautan QR, bukan gambar/foto pembayaran. |
 | `catatan_doa` | `text` | Ya | Catatan doa opsional muzakki ketika pesan fitrah. |
 | `expired_at` | `timestamp` | Ya | Waktu berakhir masa berlaku pembayaran pending/QR. |
@@ -1514,6 +1542,8 @@ Route berikut diperoleh dari `php artisan route:list --json --except-vendor` pad
 | GET / HEAD | `/muzakki/dashboard` | `muzakki.dashboard` | `MuzakkiController@index` | `web`, `auth`, `role:pemberi` |
 | GET / HEAD | `/muzakki/pembayaran/{id}` | `muzakki.payment.show` | `SimulationPaymentController@show` | `web`, `auth`, `role:pemberi` |
 | POST | `/muzakki/pembayaran/{id}/batalkan` | `muzakki.payment.cancel` | `SimulationPaymentController@cancel` | `web`, `auth`, `role:pemberi` |
+| POST | `/muzakki/pembayaran/{id}/metode` | `muzakki.payment.method` | `SimulationPaymentController@chooseMethod` | `web`, `auth`, `role:pemberi` |
+| POST | `/muzakki/pembayaran/{id}/bayar` | `muzakki.payment.confirm` | `SimulationPaymentController@confirm` | `web`, `auth`, `role:pemberi`, `throttle:10,1` |
 | GET / HEAD | `/muzakki/profil` | `muzakki.profil` | `MuzakkiController@profil` | `web`, `auth`, `role:pemberi` |
 | POST | `/muzakki/profil` | `muzakki.profil.update` | `MuzakkiController@updateProfil` | `web`, `auth`, `role:pemberi` |
 | POST | `/muzakki/profil/preferensi-notifikasi` | `muzakki.profil.notifikasi` | `MuzakkiController@updateNotificationPreferences` | `web`, `auth`, `role:pemberi` |
@@ -1554,6 +1584,11 @@ Route berikut diperoleh dari `php artisan route:list --json --except-vendor` pad
 | GET / HEAD | `/panti/foto/{id}` | `panti.foto` | `PantiVerificationController@foto` | `web`, `auth` |
 | GET / HEAD | `/register` | `register` | `AuthController@showRegister` | `web`, `guest` |
 | POST | `/register` | `register.post` | `AuthController@register` | `web`, `guest`, `throttle:5,1` |
+| GET / HEAD | `/lupa-kata-sandi` | `password.request` | `PasswordResetController@showRequest` | `web`, `guest` |
+| POST | `/lupa-kata-sandi` | `password.email` | `PasswordResetController@sendLink` | `web`, `guest`, `throttle:5,1,lupa-sandi` |
+| GET / HEAD | `/reset-kata-sandi/{token}` | `password.reset` | `PasswordResetController@showReset` | `web`, `guest` |
+| POST | `/reset-kata-sandi/{token}` | `password.update` | `PasswordResetController@reset` | `web`, `guest`, `throttle:5,1,reset-sandi` |
+| GET / HEAD | `/kotak-surat-demo` | `kotak-surat.index` | `DemoMailboxController@index` | `web` |
 | POST | `/yayasan/bukti/{id}` | `yayasan.bukti.store` | `HandoverEvidenceController@submitPj` | `web`, `auth`, `role:pj` |
 | POST | `/yayasan/daftar-panti` | `yayasan.panti.store` | `YayasanController@storePanti` | `web`, `auth`, `role:pj` |
 | PATCH | `/yayasan/daftar-panti` | `yayasan.panti.resubmit` | `YayasanController@resubmitPanti` | `web`, `auth`, `role:pj` |

@@ -12,7 +12,8 @@
     <main class="app-container" style="max-width: 640px; padding-top: 2rem;">
         <section class="app-card" style="padding: 1.5rem;">
             <h1 class="app-card-title">Konfirmasi pembayaran</h1>
-            <p>Halaman ini dapat dibuka dari ponsel tanpa login. Konfirmasi di halaman ini <strong>tidak melakukan transfer uang</strong>.</p>
+            <p>Halaman ini dapat dibuka dari ponsel tanpa login.</p>
+            <p><strong>Simulasi — tidak ada uang yang ditransfer.</strong></p>
 
             @if (session('success'))
                 <div class="app-alert app-alert-success">{{ session('success') }}</div>
@@ -21,15 +22,20 @@
                 <div class="app-alert app-alert-error"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
             @endif
 
-            @if ($bisaDibayar)
+            @if ($bisaDibayar && $pesanan->kanal === 'va_bank')
+                <p>Pesanan: <strong>{{ $pesanan->kode_transaksi }}</strong></p>
+                <p>Metode: {{ $pesanan->nama_metode }}</p>
+                <p>Pesanan ini memakai Virtual Account. Bayar dari halaman pesanan.</p>
+            @elseif ($bisaDibayar)
                 <p>Pesanan: <strong>{{ $pesanan->kode_transaksi }}</strong></p>
                 <p>Tujuan: {{ $pesanan->nama_panti }}</p>
+                <p>Metode: {{ $pesanan->nama_metode ?? 'QRIS' }}</p>
                 <p>Total tagihan: <strong>Rp{{ number_format($pesanan->total_nominal, 2, ',', '.') }}</strong></p>
                 <p>QR berlaku sampai {{ \Carbon\Carbon::parse($pesanan->qr_expired_at)->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB.</p>
                 <p>Pemegang tautan QR dapat mencatat konfirmasi pesanan ini.</p>
                 <form method="POST" action="{{ route('muzakki.payment.pay', $token) }}">
                     @csrf
-                    <button class="btn-app btn-app-primary" type="submit">Catat konfirmasi pembayaran</button>
+                    <button class="btn-app btn-app-primary" type="submit">Saya sudah bayar (simulasi)</button>
                 </form>
             @elseif ($sudahDibayar)
                 <p>Pesanan <strong>{{ $pesanan->kode_transaksi }}</strong> sudah berstatus <strong>pembayaran tercatat</strong>.</p>

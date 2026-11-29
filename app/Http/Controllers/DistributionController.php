@@ -31,6 +31,17 @@ class DistributionController extends Controller
             ->where('transaksi_zakat.status_penyaluran', 'menunggu_alokasi')
             ->orderBy('transaksi_zakat.id')
             ->get(['transaksi_zakat.id', 'transaksi_zakat.kode_transaksi', 'transaksi_zakat.total_nominal', 'yayasan.nama as nama_panti']);
+        // Gudang tempat beras tiap pesanan ditahan, agar panitia membuat perjalanan dari gudang yang benar.
+        $gudangPesanan = DB::table('reservasi_stok')
+            ->join('lot_beras', 'lot_beras.id', '=', 'reservasi_stok.lot_beras_id')
+            ->join('pembelian_beras', 'pembelian_beras.id', '=', 'lot_beras.pembelian_beras_id')
+            ->join('gudang', 'gudang.id', '=', 'pembelian_beras.gudang_id')
+            ->whereIn('reservasi_stok.transaksi_id', $pesananFitrah->pluck('id'))
+            ->where('reservasi_stok.status', 'active')
+            ->get(['reservasi_stok.transaksi_id', 'gudang.nama'])
+            ->groupBy('transaksi_id')
+            ->map(fn ($baris) => $baris->pluck('nama')->unique()->implode(', '));
+        $namaGudang = DB::table('gudang')->pluck('nama', 'id');
         $perjalanan = DB::table('perjalanan_pengiriman')->orderByDesc('id')->limit(30)->get();
         $titik = DB::table('titik_pengiriman')
             ->join('yayasan', 'yayasan.id', '=', 'titik_pengiriman.yayasan_id')
@@ -39,7 +50,7 @@ class DistributionController extends Controller
             ->get(['titik_pengiriman.*', 'yayasan.nama as nama_panti'])
             ->groupBy('perjalanan_pengiriman_id');
 
-        return view('panitia.distribusi', compact('gudang', 'pesananFitrah', 'pesananMaal', 'perjalanan', 'titik'));
+        return view('panitia.distribusi', compact('gudang', 'pesananFitrah', 'pesananMaal', 'perjalanan', 'titik', 'gudangPesanan', 'namaGudang'));
     }
 
     public function createTrip(Request $request): RedirectResponse
@@ -123,8 +134,7 @@ class DistributionController extends Controller
                 ->where('yayasan.id', $data['yayasan_id'])
                 ->where('yayasan.status_verif', 'verified')
                 ->where('yayasan.is_active', true)
-                ->where('wilayah_layanan.gudang_id', $perjalanan->gudang_id)
-                ->first(['yayasan.id', 'yayasan.kapasitas_penerimaan_kg']);
+                ->first(['yayasan.id', 'yayasan.kapasitas_penerimaan_kg', 'wilayah_layanan.gudang_id']);
             abort_unless($panti, 422, 'Panti harus aktif dan berada pada rute gudang perjalanan.');
             abort_if(DB::table('titik_pengiriman')->where('perjalanan_pengiriman_id', $perjalanan->id)->where('yayasan_id', $data['yayasan_id'])->exists(), 422, 'Panti sudah menjadi tujuan perjalanan ini.');
 
@@ -142,6 +152,23 @@ class DistributionController extends Controller
                 abort_if(DB::table('alokasi_transaksi')->where('transaksi_id', $item->id)->exists(), 422, 'Pesanan sudah dialokasikan.');
                 $jumlah = bcadd($jumlah, $item->total_beras_kg, 2);
             }
+            // Beras yang ditahan pesanan harus berada di gudang asal perjalanan.
+            $berasDariGudangLain = DB::table('reservasi_stok')
+                ->join('lot_beras', 'lot_beras.id', '=', 'reservasi_stok.lot_beras_id')
+                ->join('pembelian_beras', 'pembelian_beras.id', '=', 'lot_beras.pembelian_beras_id')
+                ->whereIn('reservasi_stok.transaksi_id', $ids)
+                ->where('reservasi_stok.status', 'active')
+                ->where('pembelian_beras.gudang_id', '!=', $perjalanan->gudang_id)
+                ->exists();
+            abort_if($berasDariGudangLain, 422, 'Beras pesanan disiapkan di gudang lain. Buat perjalanan dari gudang asal beras pesanan.');
+            // Panti harus berada di rute gudang perjalanan. Pengecualian: pesanan lama (sebelum 38 gudang)
+            // yang seluruh berasnya memang ditahan di gudang perjalanan ini, agar tetap bisa dikirim.
+            $pesananBerreservasiDiGudangIni = DB::table('reservasi_stok')
+                ->whereIn('transaksi_id', $ids)
+                ->where('status', 'active')
+                ->distinct()
+                ->count('transaksi_id');
+            abort_unless((int) $panti->gudang_id === (int) $perjalanan->gudang_id || $pesananBerreservasiDiGudangIni === $ids->count(), 422, 'Panti harus aktif dan berada pada rute gudang perjalanan.');
             abort_if($panti->kapasitas_penerimaan_kg === null || bccomp($jumlah, $panti->kapasitas_penerimaan_kg, 2) > 0, 422, 'Jumlah beras di titik melebihi kapasitas penerimaan panti per kunjungan.');
 
             $terpakai = DB::table('titik_pengiriman')->where('perjalanan_pengiriman_id', $perjalanan->id)->sum('jumlah_kg');

@@ -4,7 +4,8 @@
 <div class="row justify-content-center"><div class="col-lg-8">
     <h1 class="h3 mb-3">Pesanan {{ $pesanan->kode_transaksi }}</h1>
     @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-    <div class="alert alert-warning">Halaman QR mencatat konfirmasi pesanan tanpa melakukan transfer uang. Pengiriman diproses terpisah oleh panitia.</div>
+    <div class="alert alert-warning"><strong>Simulasi — tidak ada uang yang ditransfer.</strong> Konfirmasi hanya mencatat pesanan; pengiriman diproses terpisah oleh panitia.</div>
+    @if ($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     <div class="card border-0 shadow-sm mb-4"><div class="card-body">
         <p>Tujuan: <strong>{{ $pesanan->nama_panti }}</strong></p>
         @if ($pesanan->jenis_zakat === 'fitrah')
@@ -46,6 +47,7 @@
         @endif
         <p class="mb-1">Status pembayaran: <strong>{{ $pesanan->status_pembayaran === 'simulated_paid' ? 'Pembayaran tercatat' : str_replace('_', ' ', $pesanan->status_pembayaran) }}</strong></p>
         <p>Status penyaluran: <strong>{{ $pesanan->status_penyaluran }}</strong></p>
+        @if ($metode)<p>Metode: {{ $metode->nama }}</p>@endif
         @if ($bukti->isNotEmpty())
             <p class="mb-1">Bukti serah terima:</p>
             @foreach ($bukti as $foto)
@@ -54,10 +56,71 @@
         @endif
         @if ($pesanan->status_pembayaran === 'pending')
             <p>Berlaku sampai {{ \Carbon\Carbon::parse($pesanan->expired_at)->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB.</p>
-            <div class="text-center"><img src="{{ $qrDataUri }}" width="300" height="300" alt="QR menuju halaman konfirmasi pembayaran"><p><a href="{{ $scanUrl }}" rel="noreferrer">Buka halaman QR</a></p></div>
+            <h2 class="h5 mt-4">Pilih metode pembayaran</h2>
+            <form method="POST" action="{{ route('muzakki.payment.method', $pesanan->id) }}" class="mb-4">
+                @csrf
+                @foreach (['qris' => 'QRIS', 'va_bank' => 'Transfer Bank (Virtual Account)', 'ewallet' => 'E-Wallet'] as $kanal => $judul)
+                    @if ($daftarMetode->has($kanal))
+                        <fieldset class="mb-3">
+                            <legend class="h6">{{ $judul }}</legend>
+                            <div class="choice-grid">
+                                @foreach ($daftarMetode[$kanal] as $pilihan)
+                                    <label class="choice-card">
+                                        <input type="radio" name="metode" value="{{ $pilihan->kode }}" @checked($metode?->kode === $pilihan->kode) required>
+                                        <span><strong>{{ $pilihan->nama }}</strong></span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </fieldset>
+                    @endif
+                @endforeach
+                <button class="btn btn-outline-success" type="submit">Pakai metode ini</button>
+            </form>
+
+            @if (! $metode)
+                <p class="text-muted">Pilih metode pembayaran terlebih dahulu.</p>
+            @else
+                <section class="border rounded p-3 mb-3 text-center">
+                    <h2 class="h5">{{ $metode->nama }}</h2>
+                    @if ($metode->kanal === 'va_bank')
+                        <p class="mb-1">Nomor Virtual Account (dummy)</p>
+                        <p class="h4"><span id="nomor-va">{{ $nomorVa }}</span></p>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="salinNomorVa(this)">Salin</button>
+                    @else
+                        <img src="{{ $qrDataUri }}" width="300" height="300" alt="QR menuju halaman konfirmasi pembayaran">
+                        <p><a href="{{ $scanUrl }}" rel="noreferrer">Buka halaman QR</a></p>
+                    @endif
+                    <p class="mb-2">Total: <strong>Rp{{ number_format($pesanan->total_nominal, 2, ',', '.') }}</strong></p>
+                    <form method="POST" action="{{ route('muzakki.payment.confirm', $pesanan->id) }}">
+                        @csrf
+                        <button class="btn btn-success" type="submit">Saya sudah bayar (simulasi)</button>
+                    </form>
+                </section>
+            @endif
             <form method="POST" action="{{ route('muzakki.payment.cancel', $pesanan->id) }}" class="text-end">@csrf<button class="btn btn-outline-danger" type="submit">Batalkan pesanan</button></form>
         @endif
     </div></div>
     <a href="{{ route('muzakki.riwayat') }}" class="btn btn-outline-secondary">Lihat riwayat saya</a>
 </div></div>
 @endsection
+
+@push('scripts')
+<script>
+// navigator.clipboard hanya ada di localhost/https; di alamat lain nomor disorot lalu disalin cara lama.
+function salinNomorVa(tombol) {
+    const elemen = document.getElementById('nomor-va');
+    const selesai = () => { tombol.textContent = 'Tersalin'; };
+    const caraLama = () => {
+        const rentang = document.createRange();
+        rentang.selectNodeContents(elemen);
+        const pilihan = window.getSelection();
+        pilihan.removeAllRanges();
+        pilihan.addRange(rentang);
+        if (document.execCommand('copy')) selesai();
+        else tombol.textContent = 'Tekan Ctrl+C';
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(elemen.textContent).then(selesai, caraLama);
+    else caraLama();
+}
+</script>
+@endpush

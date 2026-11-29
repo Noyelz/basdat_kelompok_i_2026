@@ -121,8 +121,31 @@
 </div></section>
 
 <section class="card border-0 shadow-sm mb-4"><div class="card-body">
-    <h2 class="h5">Katalog & ketersediaan</h2>
-    <p class="small text-muted">Jenis beras dapat dihapus hanya sebelum digunakan. Lot lama tetap dihitung sebagai riwayat meskipun sisa stoknya nol.</p>
+    <h2 class="h5">Stok per gudang</h2>
+    <p class="small text-muted">Pesanan fitrah hanya memakai beras dari gudang provinsi panti tujuan. Angka "tersedia" inilah yang menentukan apakah muzakki bisa memesan.</p>
+    <form method="GET" action="{{ route('panitia.gudang.index') }}" class="d-flex gap-2 align-items-end mb-3" style="max-width: 480px">
+        <div class="flex-grow-1"><label class="form-label small" for="filter-gudang">Tampilkan gudang</label>
+            <select id="filter-gudang" name="gudang_id" class="form-select" onchange="this.form.submit()">
+                <option value="">Semua gudang</option>
+                @foreach ($gudang as $g)
+                    <option value="{{ $g->id }}" @selected($filterGudang == $g->id)>{{ $g->nama }}</option>
+                @endforeach
+            </select>
+        </div>
+        <noscript><button class="btn btn-outline-success" type="submit">Terapkan</button></noscript>
+    </form>
+    <div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>Gudang</th><th>Jenis beras</th><th>Sisa lot</th><th>Ditahan pesanan</th><th>Tersedia</th></tr></thead><tbody>
+        @forelse ($stokGudang as $baris)
+            <tr><td>{{ $baris->nama_gudang }}<small class="d-block text-muted">{{ $baris->provinsi }}</small></td><td>{{ $baris->nama_beras }}</td><td>{{ number_format($baris->sisa_kg, 2, ',', '.') }} kg</td><td>{{ number_format($baris->reservasi_kg, 2, ',', '.') }} kg</td><td><strong>{{ number_format($baris->tersedia_kg, 2, ',', '.') }} kg</strong></td></tr>
+        @empty
+            <tr><td colspan="5" class="text-muted">Belum ada lot beras di gudang ini.</td></tr>
+        @endforelse
+    </tbody></table></div>
+</div></section>
+
+<section class="card border-0 shadow-sm mb-4"><div class="card-body">
+    <h2 class="h5">Katalog & ketersediaan (Total nasional)</h2>
+    <p class="small text-muted">Jumlah dari semua gudang. Jenis beras dapat dihapus hanya sebelum digunakan. Lot lama tetap dihitung sebagai riwayat meskipun sisa stoknya nol.</p>
     <div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>Beras</th><th>Harga penawaran/kg</th><th>Stok gudang</th><th>Reservasi aktif</th><th>Tersedia</th><th>Hapus</th></tr></thead><tbody>
         @forelse ($katalog as $item)
             <tr><td>{{ $item->nama_beras }}</td><td>Rp{{ number_format($item->harga_per_kg, 2, ',', '.') }}</td><td>{{ number_format($item->stock, 2, ',', '.') }} kg</td><td>{{ number_format($item->reservasi_kg, 2, ',', '.') }} kg</td><td>{{ number_format(max(0, $item->stock - $item->reservasi_kg), 2, ',', '.') }} kg</td><td>
@@ -142,9 +165,9 @@
 
 <section class="card border-0 shadow-sm"><div class="card-body">
     <h2 class="h5">Lot terbaru</h2>
-    <div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>Lot</th><th>Vendor</th><th>Beras</th><th>Masuk awal</th><th>Sisa fisik</th><th>Harga beli/kg</th><th>Koreksi</th></tr></thead><tbody>
+    <div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>Lot</th><th>Gudang</th><th>Vendor</th><th>Beras</th><th>Masuk awal</th><th>Sisa fisik</th><th>Harga beli/kg</th><th>Koreksi</th></tr></thead><tbody>
         @forelse ($lot as $item)
-            <tr><td>{{ $item->kode_lot }}</td><td>{{ $item->nama_vendor }}</td><td>{{ $item->nama_beras }}</td><td>{{ $item->jumlah_masuk_kg }} kg</td><td>{{ $item->sisa_kg }} kg</td><td>Rp{{ number_format($item->harga_beli_per_kg, 2, ',', '.') }}</td><td>
+            <tr><td>{{ $item->kode_lot }}</td><td>{{ $item->nama_gudang }}</td><td>{{ $item->nama_vendor }}</td><td>{{ $item->nama_beras }}</td><td>{{ $item->jumlah_masuk_kg }} kg</td><td>{{ $item->sisa_kg }} kg</td><td>Rp{{ number_format($item->harga_beli_per_kg, 2, ',', '.') }}</td><td>
                 <form method="POST" action="{{ route('panitia.lot.adjust', $item->id) }}" class="d-flex flex-column gap-1" style="min-width: 220px">
                     @csrf
                     @method('PATCH')
@@ -154,7 +177,7 @@
                 </form>
             </td></tr>
         @empty
-            <tr><td colspan="7" class="text-muted">Belum ada lot yang diterima.</td></tr>
+            <tr><td colspan="8" class="text-muted">Belum ada lot yang diterima.</td></tr>
         @endforelse
     </tbody></table></div>
 </div></section>

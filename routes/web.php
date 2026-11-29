@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BankChangeRequestController;
+use App\Http\Controllers\DemoMailboxController;
 use App\Http\Controllers\DistributionController;
 use App\Http\Controllers\FitrahCheckoutController;
 use App\Http\Controllers\HandoverEvidenceController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\MuzakkiController;
 use App\Http\Controllers\OperationalReportController;
 use App\Http\Controllers\PanitiaController;
 use App\Http\Controllers\PantiVerificationController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\SimulationPaymentController;
 use App\Http\Controllers\YayasanController;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +28,13 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.post');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1')->name('register.post');
+    Route::get('/lupa-kata-sandi', [PasswordResetController::class, 'showRequest'])->name('password.request');
+    Route::post('/lupa-kata-sandi', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1,lupa-sandi')->name('password.email');
+    Route::get('/reset-kata-sandi/{token}', [PasswordResetController::class, 'showReset'])->where('token', '[A-Za-z0-9]{64}')->name('password.reset');
+    Route::post('/reset-kata-sandi/{token}', [PasswordResetController::class, 'reset'])->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:5,1,reset-sandi')->name('password.update');
 });
+
+Route::get('/kotak-surat-demo', [DemoMailboxController::class, 'index'])->name('kotak-surat.index');
 
 Route::get('/muzakki/bayar-uji/{token}', [SimulationPaymentController::class, 'scan'])
     ->where('token', '[A-Za-z0-9]{64}')
@@ -73,6 +81,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/zakat-maal/draft', [MaalCheckoutController::class, 'destroyDraft'])->name('maal.draft.destroy');
         Route::get('/pembayaran/{id}', [SimulationPaymentController::class, 'show'])->whereNumber('id')->name('payment.show');
         Route::post('/pembayaran/{id}/batalkan', [SimulationPaymentController::class, 'cancel'])->whereNumber('id')->name('payment.cancel');
+        Route::post('/pembayaran/{id}/metode', [SimulationPaymentController::class, 'chooseMethod'])->whereNumber('id')->name('payment.method');
+        Route::post('/pembayaran/{id}/bayar', [SimulationPaymentController::class, 'confirm'])->whereNumber('id')->middleware('throttle:10,1')->name('payment.confirm');
         Route::get('/riwayat', [MuzakkiController::class, 'riwayat'])->name('riwayat');
         Route::get('/profil', [MuzakkiController::class, 'profil'])->name('profil');
         Route::post('/profil', [MuzakkiController::class, 'updateProfil'])->name('profil.update');
@@ -126,6 +136,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/bank', [AdminController::class, 'storeBank'])->name('bank.store');
         Route::patch('/bank/{id}/aktif', [AdminController::class, 'setBankActive'])->whereNumber('id')->name('bank.active');
         Route::put('/pengaturan', [AdminController::class, 'setOperationalSettings'])->name('pengaturan.update');
+        Route::post('/wilayah/aktifkan-semua', [AdminController::class, 'activateAllRegions'])->name('wilayah.activate-all');
         Route::put('/wilayah/{id}', [AdminController::class, 'setRegion'])->whereNumber('id')->name('wilayah.update');
         Route::post('/harga-emas', [AdminController::class, 'storeGoldPrice'])->name('harga-emas.store');
         Route::put('/konten-publik', [AdminController::class, 'setLandingContent'])->name('konten.update');
