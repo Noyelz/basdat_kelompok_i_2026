@@ -6,7 +6,9 @@ use App\Models\User;
 use App\Support\ResetSandi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class PasswordResetController extends Controller
@@ -42,5 +44,40 @@ class PasswordResetController extends Controller
 
         // Jawaban sama untuk semua email agar tidak membocorkan akun mana yang terdaftar.
         return back()->with('success', 'Jika email terdaftar, link reset telah dikirim.');
+    }
+
+    public function showReset(string $token): Response|RedirectResponse
+    {
+        abort_unless(ResetSandi::aktif(), 404);
+        if (! ResetSandi::akunUntukToken($token)) {
+            return $this->tokenTidakSah();
+        }
+
+        return response()->view('auth.reset-password', compact('token'))
+            ->header('Cache-Control', 'private, no-store')
+            ->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function reset(Request $request, string $token): RedirectResponse
+    {
+        abort_unless(ResetSandi::aktif(), 404);
+        if (! ResetSandi::akunUntukToken($token)) {
+            return $this->tokenTidakSah();
+        }
+        $data = $request->validate([
+            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
+        ]);
+
+        if (! ResetSandi::pakai($token, $data['password'], $request->ip())) {
+            return $this->tokenTidakSah();
+        }
+
+        return redirect()->route('login')->with('success', 'Kata sandi berhasil diganti. Silakan masuk dengan kata sandi baru.');
+    }
+
+    private function tokenTidakSah(): RedirectResponse
+    {
+        return redirect()->route('password.request')
+            ->withErrors(['token' => 'Link reset tidak berlaku atau sudah kedaluwarsa. Minta link baru.']);
     }
 }

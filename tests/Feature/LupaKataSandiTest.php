@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
@@ -14,6 +15,8 @@ class LupaKataSandiTest extends TestCase
     use LazilyRefreshDatabase;
 
     private const PESAN_GENERIK = 'Jika email terdaftar, link reset telah dikirim.';
+
+    private const PESAN_TOKEN = 'Link reset tidak berlaku atau sudah kedaluwarsa. Minta link baru.';
 
     protected function setUp(): void
     {
@@ -94,6 +97,106 @@ class LupaKataSandiTest extends TestCase
         }
 
         $this->post(route('password.email'), ['email' => 'orang6@contoh.test'])->assertStatus(429);
+    }
+
+    public function test_valid_link_changes_password_once(): void
+    {
+        $user = $this->buatAkun();
+        $token = $this->mintaToken($user);
+
+        $this->get(route('password.reset', $token))->assertOk()
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->post(route('password.update', $token), ['password' => 'SandiBaru123', 'password_confirmation' => 'SandiBaru123'])
+            ->assertRedirectToRoute('login')
+            ->assertSessionHas('success', 'Kata sandi berhasil diganti. Silakan masuk dengan kata sandi baru.');
+
+        $this->assertTrue(Hash::check('SandiBaru123', $user->fresh()->pass_hash));
+        $this->assertFalse(Hash::check('password', $user->fresh()->pass_hash));
+        $this->assertDatabaseEmpty('token_reset_sandi');
+        $this->assertDatabaseHas('audit_log', ['actor_user_id' => $user->id, 'aksi' => 'akun.sandi_direset', 'jenis_objek' => 'user', 'objek_id' => $user->id]);
+
+        $this->post(route('password.update', $token), ['password' => 'SandiKedua123', 'password_confirmation' => 'SandiKedua123'])
+            ->assertRedirectToRoute('password.request')
+            ->assertSessionHasErrors(['token' => self::PESAN_TOKEN]);
+        $this->assertTrue(Hash::check('SandiBaru123', $user->fresh()->pass_hash));
+        $this->assertSame(1, DB::table('audit_log')->where('aksi', 'akun.sandi_direset')->count());
+    }
+
+    public function test_expired_link_is_rejected(): void
+    {
+        $this->freezeTime();
+        $user = $this->buatAkun();
+        $token = $this->mintaToken($user);
+        $this->travel(61)->minutes();
+
+        $this->get(route('password.reset', $token))
+            ->assertRedirectToRoute('password.request')
+            ->assertSessionHasErrors(['token' => self::PESAN_TOKEN]);
+        $this->post(route('password.update', $token), ['password' => 'SandiBaru123', 'password_confirmation' => 'SandiBaru123'])
+            ->assertRedirectToRoute('password.request')
+            ->assertSessionHasErrors('token');
+
+        $this->assertTrue(Hash::check('password', $user->fresh()->pass_hash));
+    }
+
+    public function test_previous_link_is_rejected_after_new_request(): void
+    {
+        $user = $this->buatAkun();
+        $lama = $this->mintaToken($user);
+        $baru = $this->mintaToken($user);
+
+        $this->get(route('password.reset', $lama))->assertRedirectToRoute('password.request');
+        $this->get(route('password.reset', $baru))->assertOk();
+    }
+
+    #[TestWith([['is_active' => false]])]
+    #[TestWith([['role' => 'admin']])]
+    public function test_link_rejected_when_account_no_longer_eligible(array $perubahan): void
+    {
+        $user = $this->buatAkun();
+        $token = $this->mintaToken($user);
+        DB::table('user')->where('id', $user->id)->update($perubahan);
+
+        $this->post(route('password.update', $token), ['password' => 'SandiBaru123', 'password_confirmation' => 'SandiBaru123'])
+            ->assertRedirectToRoute('password.request')
+            ->assertSessionHasErrors('token');
+
+        $this->assertTrue(Hash::check('password', $user->fresh()->pass_hash));
+    }
+
+    #[TestWith(['pendek1', 'pendek1'])]
+    #[TestWith(['tanpaangkaaa', 'tanpaangkaaa'])]
+    #[TestWith(['SandiBaru123', 'SandiLain123'])]
+    public function test_weak_or_mismatched_password_is_rejected(string $password, string $ulang): void
+    {
+        $user = $this->buatAkun();
+        $token = $this->mintaToken($user);
+
+        $this->from(route('password.reset', $token))
+            ->post(route('password.update', $token), ['password' => $password, 'password_confirmation' => $ulang])
+            ->assertRedirectToRoute('password.reset', $token)
+            ->assertSessionHasErrors('password');
+
+        $this->assertDatabaseCount('token_reset_sandi', 1);
+        $this->assertTrue(Hash::check('password', $user->fresh()->pass_hash));
+    }
+
+    public function test_panitia_keeps_forced_change_flag(): void
+    {
+        $user = $this->buatAkun(['role' => 'panitia', 'must_change_password' => true]);
+        $token = $this->mintaToken($user);
+
+        $this->post(route('password.update', $token), ['password' => 'SandiBaru123', 'password_confirmation' => 'SandiBaru123'])
+            ->assertRedirectToRoute('login');
+
+        $this->assertTrue($user->fresh()->must_change_password);
+    }
+
+    private function mintaToken(User $user): string
+    {
+        $this->post(route('password.email'), ['email' => $user->email]);
+
+        return Str::afterLast(DB::table('kotak_surat_demo')->orderByDesc('id')->value('tautan'), '/');
     }
 
     /**

@@ -30,6 +30,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/lupa-kata-sandi', [PasswordResetController::class, 'showRequest'])->name('password.request');
     Route::post('/lupa-kata-sandi', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1,lupa-sandi')->name('password.email');
     Route::get('/reset-kata-sandi/{token}', [PasswordResetController::class, 'showReset'])->where('token', '[A-Za-z0-9]{64}')->name('password.reset');
+    Route::post('/reset-kata-sandi/{token}', [PasswordResetController::class, 'reset'])->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:5,1,reset-sandi')->name('password.update');
 });
 
 Route::get('/muzakki/bayar-uji/{token}', [SimulationPaymentController::class, 'scan'])
