@@ -22,6 +22,20 @@ class MaalCheckoutControllerTest extends TestCase
         $this->actingAs($user)->get(route($route))->assertOk()->assertViewIs($view);
     }
 
+    public function test_form_loads_the_automatic_calculator_with_the_current_gold_price(): void
+    {
+        $user = User::factory()->create(['role' => 'pemberi', 'is_active' => true]);
+        DB::table('harga_emas')->insert([
+            'harga_per_gram' => '2210000.00', 'sumber' => 'Uji', 'tanggal_sumber' => now(),
+        ]);
+
+        $this->actingAs($user)->get(route('muzakki.maal'))
+            ->assertOk()
+            ->assertSee('id="ringkasan-maal" data-harga="2210000.00"', false)
+            ->assertSee('Perkiraan zakat maal')
+            ->assertSee('js/kalkulator-maal.js', false);
+    }
+
     public function test_checkout_stores_maal_summary_and_subject_without_legacy_profiles(): void
     {
         $this->freezeTime();

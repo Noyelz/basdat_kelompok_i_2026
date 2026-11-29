@@ -75,6 +75,11 @@
                 @endforeach
             </div>
             <button type="button" id="tambah-subjek" class="btn btn-outline-primary mb-4">Tambah istri / anak</button>
+            <div id="ringkasan-maal" data-harga="{{ $hargaEmas && $hargaBerlaku ? number_format((float) $hargaEmas->harga_per_gram, 2, '.', '') : '' }}" class="card border-0 shadow-sm mb-4" aria-live="polite"><div class="card-body">
+                <h2 class="h5-title">Perkiraan zakat maal</h2>
+                <p class="h3 mb-1" data-total>—</p>
+                <p class="small text-muted mb-0">Terhitung otomatis saat Anda mengisi. Angka resmi dihitung ulang oleh server saat pesanan dibuat.</p>
+            </div></div>
             <div class="card border-0 shadow-sm mb-4"><div class="card-body">
                 <fieldset>
                     <legend class="h5-title">Panti tujuan</legend>
@@ -119,6 +124,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/kalkulator-maal.js') }}?v={{ filemtime(public_path('js/kalkulator-maal.js')) }}" defer></script>
 <script>
 document.getElementById('tambah-subjek')?.addEventListener('click', () => {
     const container = document.getElementById('daftar-subjek');
