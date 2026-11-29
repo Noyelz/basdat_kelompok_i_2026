@@ -97,6 +97,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/rekening', [BankChangeRequestController::class, 'index'])->name('rekening.index');
         Route::patch('/rekening/{id}', [BankChangeRequestController::class, 'review'])->whereNumber('id')->name('rekening.review');
         Route::get('/gudang', [InventoryController::class, 'index'])->name('gudang.index');
+        Route::get('/stok-gudang', [InventoryController::class, 'stockByWarehouse'])->name('stok.index');
         Route::post('/vendor', [InventoryController::class, 'storeVendor'])->name('vendor.store');
         Route::patch('/vendor/{id}', [InventoryController::class, 'updateVendor'])->whereNumber('id')->name('vendor.update');
         Route::delete('/vendor/{id}', [InventoryController::class, 'destroyVendor'])->whereNumber('id')->name('vendor.destroy');

@@ -13,7 +13,7 @@
 </style>
 
 @section('content')
-<h1 class="h3-title">Vendor & gudang Surabaya</h1>
+<h1 class="h3-title">Vendor & gudang</h1>
 <p class="text-muted mb-4">Setiap penerimaan beras membuat lot dengan harga beli tetap. Stok tersedia adalah stok gudang dikurangi pesanan yang masih reservasi.</p>
 
 <div class="row g-4 mb-4">
