@@ -93,7 +93,7 @@ class SimulationPaymentController extends Controller
         $percobaan = DB::table('percobaan_pembayaran')->where('token_hash', hash('sha256', $token))->first();
         abort_unless($percobaan, 404);
 
-        $baruDibayar = PembayaranSimulasi::catat((int) $percobaan->transaksi_id, (int) $percobaan->id, null, $request->ip());
+        $baruDibayar = PembayaranSimulasi::catat((int) $percobaan->transaksi_id, (int) $percobaan->id, null, $request->ip(), lewatQr: true);
 
         return redirect()->route('muzakki.payment.scan', $token)
             ->with('success', $baruDibayar
@@ -105,7 +105,8 @@ class SimulationPaymentController extends Controller
     {
         $pesanan = DB::table('transaksi_zakat')->where('id', $id)->where('user_id', $request->user()->id)->first();
         abort_unless($pesanan, 404);
-        if (! $pesanan->metode_pembayaran_id) {
+        // Pesanan yang tidak lagi menunggu pembayaran ditangani catat() agar pesannya sesuai keadaan.
+        if ($pesanan->status_pembayaran === 'pending' && ! $pesanan->metode_pembayaran_id) {
             throw ValidationException::withMessages(['metode' => 'Pilih metode pembayaran terlebih dahulu.']);
         }
         $percobaan = DB::table('percobaan_pembayaran')->where('transaksi_id', $id)->orderByDesc('id')->first();
@@ -122,15 +123,14 @@ class SimulationPaymentController extends Controller
     public function chooseMethod(Request $request, int $id): RedirectResponse
     {
         $kode = (string) $request->input('metode');
+        $request->session()->setPreviousUrl(route('muzakki.payment.show', $id));
 
         DB::transaction(function () use ($request, $id, $kode): void {
             $pesanan = DB::table('transaksi_zakat')->where('id', $id)->lockForUpdate()->first();
             abort_unless($pesanan && $pesanan->user_id === $request->user()->id, 404);
-            abort_unless(
-                $pesanan->status_pembayaran === 'pending' && CarbonImmutable::parse($pesanan->expired_at)->isFuture(),
-                422,
-                'Metode hanya dapat dipilih selagi pesanan menunggu pembayaran.'
-            );
+            if ($pesanan->status_pembayaran !== 'pending' || ! CarbonImmutable::parse($pesanan->expired_at)->isFuture()) {
+                throw ValidationException::withMessages(['metode' => 'Metode hanya dapat dipilih selagi pesanan menunggu pembayaran.']);
+            }
 
             $metode = DB::table('metode_pembayaran')->where('kode', $kode)->where('is_active', true)->first();
             if (! $metode) {

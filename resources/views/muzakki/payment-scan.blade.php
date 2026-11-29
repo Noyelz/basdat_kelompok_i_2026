@@ -22,7 +22,11 @@
                 <div class="app-alert app-alert-error"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
             @endif
 
-            @if ($bisaDibayar)
+            @if ($bisaDibayar && $pesanan->kanal === 'va_bank')
+                <p>Pesanan: <strong>{{ $pesanan->kode_transaksi }}</strong></p>
+                <p>Metode: {{ $pesanan->nama_metode }}</p>
+                <p>Pesanan ini memakai Virtual Account. Bayar dari halaman pesanan.</p>
+            @elseif ($bisaDibayar)
                 <p>Pesanan: <strong>{{ $pesanan->kode_transaksi }}</strong></p>
                 <p>Tujuan: {{ $pesanan->nama_panti }}</p>
                 <p>Metode: {{ $pesanan->nama_metode ?? 'QRIS' }}</p>

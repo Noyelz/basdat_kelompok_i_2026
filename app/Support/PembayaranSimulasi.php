@@ -37,9 +37,9 @@ class PembayaranSimulasi
      *
      * @throws ValidationException bila pesanan atau token sudah tidak berlaku
      */
-    public static function catat(int $transaksiId, int $percobaanId, ?int $actorId, ?string $ip): bool
+    public static function catat(int $transaksiId, int $percobaanId, ?int $actorId, ?string $ip, bool $lewatQr = false): bool
     {
-        return DB::transaction(function () use ($transaksiId, $percobaanId, $actorId, $ip): bool {
+        return DB::transaction(function () use ($transaksiId, $percobaanId, $actorId, $ip, $lewatQr): bool {
             $pesanan = DB::table('transaksi_zakat')->where('id', $transaksiId)->lockForUpdate()->first();
             abort_unless($pesanan && $pesanan->mode_pembayaran === 'simulation', 404);
             $attempt = DB::table('percobaan_pembayaran')->where('id', $percobaanId)->lockForUpdate()->first();
@@ -60,6 +60,14 @@ class PembayaranSimulasi
             $metode = $pesanan->metode_pembayaran_id
                 ? DB::table('metode_pembayaran')->where('id', $pesanan->metode_pembayaran_id)->first()
                 : DB::table('metode_pembayaran')->where('kode', 'QRIS')->first();
+
+            if (! $metode->is_active) {
+                throw ValidationException::withMessages(['metode' => 'Metode pembayaran tidak tersedia.']);
+            }
+            // Halaman QR yang masih terbuka tidak boleh membayar pesanan yang sudah dipindah ke Virtual Account.
+            if ($lewatQr && $metode->kanal === 'va_bank') {
+                throw ValidationException::withMessages(['qr' => 'Pesanan ini memakai Virtual Account. Bayar dari halaman pesanan.']);
+            }
 
             DB::table('transaksi_zakat')->where('id', $pesanan->id)->update([
                 'status_pembayaran' => 'simulated_paid',
