@@ -9,4 +9,7 @@ return [
      */
     'mailbox' => (bool) env('DEMO_MAILBOX', false),
 
+    /* Skala jumlah data demo (1 = penuh). Pengujian memakai nilai kecil. */
+    'skala' => (float) env('DEMO_SKALA', 1),
+
 ];

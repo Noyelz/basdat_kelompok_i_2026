@@ -1,0 +1,55 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Support\DaftarAkunDemo;
+use Database\Seeders\DemoAkunSeeder;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\BuatDataGudang;
+use Tests\TestCase;
+
+class DemoAkunTest extends TestCase
+{
+    use BuatDataGudang;
+    use LazilyRefreshDatabase;
+
+    public function test_account_list_has_expected_counts_unique_emails_and_valid_regions(): void
+    {
+        $wilayah = require database_path('data/wilayah.php');
+        $panti = DaftarAkunDemo::pantiTambahan();
+        $muzakki = DaftarAkunDemo::muzakki();
+
+        $this->assertCount(38, $wilayah);
+        $this->assertCount(3, DaftarAkunDemo::panitia());
+        $this->assertCount(162, $panti);
+        $this->assertCount(1200, array_unique(array_column($muzakki, 'email')));
+        foreach ([...$panti, ...$muzakki] as $akun) {
+            $this->assertContains($akun['kota'], $wilayah[$akun['provinsi']]);
+        }
+        $perProvinsi = array_count_values(array_column($muzakki, 'provinsi'));
+        $this->assertGreaterThan($perProvinsi['Papua'] * 5, $perProvinsi['Jawa Barat']);
+        $this->assertCount(38, $perProvinsi);
+    }
+
+    public function test_document_lists_every_account(): void
+    {
+        $dokumen = file_get_contents(base_path('docs/DEMO_AKUN.md'));
+        foreach ([...DaftarAkunDemo::panitia(), ...DaftarAkunDemo::pantiTambahan(), ...DaftarAkunDemo::muzakki()] as $akun) {
+            $this->assertStringContainsString($akun['email'], $dokumen);
+        }
+    }
+
+    public function test_seeder_creates_accounts_once(): void
+    {
+        config(['demo.skala' => 0.05]);
+        $this->seedProvinsi();
+
+        $this->seed(DemoAkunSeeder::class);
+        $this->seed(DemoAkunSeeder::class);
+
+        $this->assertSame(3, DB::table('user')->where('role', 'panitia')->count());
+        $this->assertSame(60, DB::table('user')->where('role', 'pemberi')->count());
+        $this->assertSame(38 + 8, DB::table('yayasan')->count());
+    }
+}
