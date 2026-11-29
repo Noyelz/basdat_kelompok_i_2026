@@ -54,8 +54,11 @@ class SimulationPaymentController extends Controller
             ->join('transaksi_zakat', 'transaksi_zakat.id', '=', 'percobaan_pembayaran.transaksi_id')
             ->join('yayasan', 'yayasan.id', '=', 'transaksi_zakat.yayasan_id')
             ->where('percobaan_pembayaran.token_hash', hash('sha256', $token))
+            ->leftJoin('metode_pembayaran', 'metode_pembayaran.id', '=', 'transaksi_zakat.metode_pembayaran_id')
             ->where('transaksi_zakat.mode_pembayaran', 'simulation')
             ->first([
+                'metode_pembayaran.nama as nama_metode',
+                'metode_pembayaran.kanal',
                 'transaksi_zakat.kode_transaksi',
                 'transaksi_zakat.total_nominal',
                 'transaksi_zakat.status_pembayaran',
@@ -80,55 +83,33 @@ class SimulationPaymentController extends Controller
 
     public function pay(Request $request, string $token): RedirectResponse
     {
-        $tokenHash = hash('sha256', $token);
-        $percobaan = DB::table('percobaan_pembayaran')->where('token_hash', $tokenHash)->first();
+        $percobaan = DB::table('percobaan_pembayaran')->where('token_hash', hash('sha256', $token))->first();
         abort_unless($percobaan, 404);
 
-        $baruDibayar = DB::transaction(function () use ($percobaan, $request): bool {
-            $pesanan = DB::table('transaksi_zakat')->where('id', $percobaan->transaksi_id)->lockForUpdate()->first();
-            abort_unless($pesanan && $pesanan->mode_pembayaran === 'simulation', 404);
-            $attempt = DB::table('percobaan_pembayaran')->where('id', $percobaan->id)->lockForUpdate()->first();
-            abort_unless($attempt && (int) $attempt->transaksi_id === (int) $pesanan->id, 404);
-
-            if ($pesanan->status_pembayaran === 'simulated_paid' && $attempt->status === 'simulated_paid') {
-                return false;
-            }
-
-            if ($pesanan->status_pembayaran !== 'pending'
-                || $attempt->status !== 'pending'
-                || ! CarbonImmutable::parse($pesanan->expired_at)->isFuture()
-                || ! CarbonImmutable::parse($attempt->expired_at)->isFuture()) {
-                throw ValidationException::withMessages(['qr' => 'QR sudah kedaluwarsa atau pesanan telah dibatalkan. Minta pemilik pesanan membuat QR baru.']);
-            }
-
-            DB::table('transaksi_zakat')->where('id', $pesanan->id)->update([
-                'status_pembayaran' => 'simulated_paid',
-                'paid_at' => now(),
-                'updated_at' => now(),
-            ]);
-            DB::table('percobaan_pembayaran')->where('id', $attempt->id)->update([
-                'status' => 'simulated_paid',
-                'completed_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            DB::table('audit_log')->insert([
-                'actor_user_id' => null,
-                'aksi' => 'pembayaran.simulasi_dibayar',
-                'jenis_objek' => 'transaksi_zakat',
-                'objek_id' => $pesanan->id,
-                'detail' => json_encode(['percobaan_pembayaran_id' => $attempt->id], JSON_THROW_ON_ERROR),
-                'ip_address' => $request->ip(),
-                'created_at' => now(),
-            ]);
-
-            return true;
-        }, attempts: 3);
+        $baruDibayar = PembayaranSimulasi::catat((int) $percobaan->transaksi_id, (int) $percobaan->id, null, $request->ip());
 
         return redirect()->route('muzakki.payment.scan', $token)
             ->with('success', $baruDibayar
                 ? 'Konfirmasi pembayaran berhasil dicatat. Penyaluran tetap menunggu proses panitia.'
                 : 'Konfirmasi pembayaran untuk QR ini sudah tercatat.');
+    }
+
+    public function confirm(Request $request, int $id): RedirectResponse
+    {
+        $pesanan = DB::table('transaksi_zakat')->where('id', $id)->where('user_id', $request->user()->id)->first();
+        abort_unless($pesanan, 404);
+        if (! $pesanan->metode_pembayaran_id) {
+            throw ValidationException::withMessages(['metode' => 'Pilih metode pembayaran terlebih dahulu.']);
+        }
+        $percobaan = DB::table('percobaan_pembayaran')->where('transaksi_id', $id)->orderByDesc('id')->first();
+        abort_unless($percobaan, 404);
+
+        $baruDibayar = PembayaranSimulasi::catat($id, (int) $percobaan->id, $request->user()->id, $request->ip());
+
+        return redirect()->route('muzakki.payment.show', $id)
+            ->with('success', $baruDibayar
+                ? 'Pembayaran (simulasi) berhasil dicatat. Penyaluran menunggu proses panitia.'
+                : 'Pembayaran pesanan ini sudah tercatat.');
     }
 
     public function chooseMethod(Request $request, int $id): RedirectResponse
