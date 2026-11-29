@@ -31,6 +31,17 @@ class DistributionController extends Controller
             ->where('transaksi_zakat.status_penyaluran', 'menunggu_alokasi')
             ->orderBy('transaksi_zakat.id')
             ->get(['transaksi_zakat.id', 'transaksi_zakat.kode_transaksi', 'transaksi_zakat.total_nominal', 'yayasan.nama as nama_panti']);
+        // Gudang tempat beras tiap pesanan ditahan, agar panitia membuat perjalanan dari gudang yang benar.
+        $gudangPesanan = DB::table('reservasi_stok')
+            ->join('lot_beras', 'lot_beras.id', '=', 'reservasi_stok.lot_beras_id')
+            ->join('pembelian_beras', 'pembelian_beras.id', '=', 'lot_beras.pembelian_beras_id')
+            ->join('gudang', 'gudang.id', '=', 'pembelian_beras.gudang_id')
+            ->whereIn('reservasi_stok.transaksi_id', $pesananFitrah->pluck('id'))
+            ->where('reservasi_stok.status', 'active')
+            ->get(['reservasi_stok.transaksi_id', 'gudang.nama'])
+            ->groupBy('transaksi_id')
+            ->map(fn ($baris) => $baris->pluck('nama')->unique()->implode(', '));
+        $namaGudang = DB::table('gudang')->pluck('nama', 'id');
         $perjalanan = DB::table('perjalanan_pengiriman')->orderByDesc('id')->limit(30)->get();
         $titik = DB::table('titik_pengiriman')
             ->join('yayasan', 'yayasan.id', '=', 'titik_pengiriman.yayasan_id')
@@ -39,7 +50,7 @@ class DistributionController extends Controller
             ->get(['titik_pengiriman.*', 'yayasan.nama as nama_panti'])
             ->groupBy('perjalanan_pengiriman_id');
 
-        return view('panitia.distribusi', compact('gudang', 'pesananFitrah', 'pesananMaal', 'perjalanan', 'titik'));
+        return view('panitia.distribusi', compact('gudang', 'pesananFitrah', 'pesananMaal', 'perjalanan', 'titik', 'gudangPesanan', 'namaGudang'));
     }
 
     public function createTrip(Request $request): RedirectResponse

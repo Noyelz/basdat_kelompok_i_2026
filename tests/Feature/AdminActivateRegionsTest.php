@@ -42,6 +42,16 @@ class AdminActivateRegionsTest extends TestCase
         $this->assertSame(0, DB::table('wilayah_layanan')->where('is_active', true)->count());
     }
 
+    public function test_activate_all_with_passed_deadlines_explains_the_real_reason(): void
+    {
+        $this->seedProvinsi();
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        DB::table('wilayah_layanan')->update(['batas_checkout_at' => now()->subDay()]);
+
+        $this->actingAs($admin)->from(route('admin.dashboard'))->post(route('admin.wilayah.activate-all'))
+            ->assertSessionHasErrors(['wilayah' => 'Belum ada wilayah yang bisa diaktifkan: batas checkout semua wilayah sudah lewat atau tarif pengirimannya belum diisi.']);
+    }
+
     public function test_non_admin_cannot_activate_all(): void
     {
         $this->seedProvinsi();

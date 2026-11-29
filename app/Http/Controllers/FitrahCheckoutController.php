@@ -34,9 +34,17 @@ class FitrahCheckoutController extends Controller
             ->get(['yayasan.id', 'yayasan.nama', 'yayasan.kota_kabupaten', 'yayasan.provinsi', 'yayasan.jumlah_mustahik_layak', 'yayasan.jarak_jalan_km', 'yayasan.kapasitas_penerimaan_kg', 'yayasan.kebutuhan_saat_ini', 'wilayah_layanan.gudang_id', 'gudang.nama as nama_gudang']);
 
         // Stok tersedia per gudang dari panti yang bisa dipilih; beras ditampilkan bila ada di salah satunya.
+        // Harga "mulai" = lot tertua yang tersedia di gudang itu ditambah keuntungan.
+        $persen = (string) (DB::table('pengaturan_operasional')->where('kunci', 'persen_keuntungan_beras')->value('nilai') ?? '0');
+        $pengali = bcadd('1', bcdiv($persen, '100', 6), 6);
+        $ringkasan = StokGudang::ringkasan($panti->pluck('gudang_id')->unique()->map(fn ($id) => (int) $id)->values()->all());
         $stokPerGudang = [];
-        foreach ($panti->pluck('gudang_id')->unique() as $gudangId) {
-            $stokPerGudang[(int) $gudangId] = StokGudang::tersedia((int) $gudangId);
+        $hargaPerGudang = [];
+        foreach ($ringkasan as $gudangId => $perKatalog) {
+            foreach ($perKatalog as $katalogId => $baris) {
+                $stokPerGudang[$gudangId][$katalogId] = $baris['tersedia'];
+                $hargaPerGudang[$gudangId][$katalogId] = bcadd(bcmul($baris['harga_beli'], $pengali, 6), '0.005', 2);
+            }
         }
         $katalogTersedia = collect($stokPerGudang)->flatMap(fn (array $stok) => array_keys($stok))->unique()->values();
         $beras = DB::table('katalog_beras')
@@ -65,7 +73,7 @@ class FitrahCheckoutController extends Controller
 
         $bobot = DB::table('pengaturan_operasional')->where('kunci', 'bobot_fitrah_per_jiwa_kg')->value('nilai');
 
-        return view('muzakki.fitrah', compact('beras', 'panti', 'bobot', 'stokPerGudang'));
+        return view('muzakki.fitrah', compact('beras', 'panti', 'bobot', 'stokPerGudang', 'hargaPerGudang'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -96,6 +104,7 @@ class FitrahCheckoutController extends Controller
                 ->where('wilayah_layanan.is_active', true)
                 ->where('wilayah_layanan.batas_checkout_at', '>', now())
                 ->first(['yayasan.id', 'yayasan.jarak_jalan_km', 'yayasan.kapasitas_penerimaan_kg', 'wilayah_layanan.id as wilayah_id', 'wilayah_layanan.gudang_id']);
+            $namaGudang = $tujuan ? DB::table('gudang')->where('id', $tujuan->gudang_id)->value('nama') : null;
             if (! $tujuan) {
                 throw ValidationException::withMessages(['yayasan_id' => 'Panti belum dapat menerima pesanan fitrah. Pilih panti lain.']);
             }
@@ -157,7 +166,7 @@ class FitrahCheckoutController extends Controller
             }
 
             if (bccomp($sisa, '0', 2) > 0) {
-                throw ValidationException::withMessages(['katalog_beras_id' => 'Stok beras ini di gudang wilayah panti tidak cukup untuk jumlah jiwa tersebut. Pilih jenis beras atau panti lain.']);
+                throw ValidationException::withMessages(['katalog_beras_id' => "Stok beras ini di {$namaGudang} tidak cukup untuk jumlah jiwa tersebut. Pilih jenis beras atau panti lain."]);
             }
 
             $pokok = bcadd($pokokEmpatDesimal, '0.005', 2);

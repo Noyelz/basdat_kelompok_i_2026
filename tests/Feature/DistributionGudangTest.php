@@ -27,6 +27,17 @@ class DistributionGudangTest extends TestCase
         $this->assertSame('menunggu_alokasi', DB::table('transaksi_zakat')->where('id', $pesanan)->value('status_penyaluran'));
     }
 
+    public function test_distribution_page_shows_origin_warehouse_of_orders_and_trips(): void
+    {
+        [$panitia] = $this->siapkanPesananJabar(lotDi: 'Jawa Timur');
+
+        $this->actingAs($panitia)->get(route('panitia.distribusi.index'))
+            ->assertOk()
+            ->assertSee('Gudang asal beras')
+            ->assertSee('<td>Gudang Pusat Surabaya</td>', false)
+            ->assertSee('TRIP-JABAR · Gudang Jawa Barat');
+    }
+
     public function test_order_with_rice_from_trip_warehouse_is_added(): void
     {
         [$panitia, $perjalanan, $panti, $pesanan] = $this->siapkanPesananJabar(lotDi: 'Jawa Barat');

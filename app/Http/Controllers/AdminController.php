@@ -353,8 +353,12 @@ class AdminController extends Controller
         });
 
         if ($aktif === 0) {
+            $adaTenggat = DB::table('wilayah_layanan')->whereNotNull('batas_checkout_at')->exists();
+
             throw ValidationException::withMessages([
-                'wilayah' => 'Belum ada wilayah yang bisa diaktifkan. Simpan tanggal Idulfitri di Pengaturan operasional terlebih dahulu.',
+                'wilayah' => $adaTenggat
+                    ? 'Belum ada wilayah yang bisa diaktifkan: batas checkout semua wilayah sudah lewat atau tarif pengirimannya belum diisi.'
+                    : 'Belum ada wilayah yang bisa diaktifkan. Simpan tanggal Idulfitri di Pengaturan operasional terlebih dahulu.',
             ]);
         }
 
