@@ -123,6 +123,18 @@ Urutan ini menjelaskan pekerjaan yang dibutuhkan ketika database baru belum memp
 
 **Logout:** session diakhiri dan token CSRF diperbarui. Akun/database tidak dihapus.
 
+**Lupa kata sandi (muzakki, PJ panti, panitia):** tautan di halaman login → isi email → link reset muncul di **Kotak Surat Demo** (`/kotak-surat-demo`) → buat kata sandi baru (minimal 10 karakter, huruf dan angka) → login. Jawaban sistem sama untuk email terdaftar maupun tidak. Link berlaku 60 menit, sekali pakai, dan link lama batal bila meminta lagi. Token hanya disimpan sebagai hash di `token_reset_sandi`; reset tercatat di `audit_log`.
+
+Fitur ini hanya aktif bila `.env` berisi `DEMO_MAILBOX=true` dan aplikasi bukan `production`. **Khusus demo:** siapa pun yang membuka Kotak Surat Demo bisa memakai link reset di dalamnya, jadi jangan dinyalakan di server publik. Link memakai `APP_URL`.
+
+**Reset kata sandi admin** (tidak lewat web): jalankan `php artisan tinker`, lalu
+
+~~~php
+$u = App\Models\User::where('email', 'admin@contoh.com')->first();
+$u->pass_hash = Hash::make('KataSandiBaru123');
+$u->save();
+~~~
+
 ### 3.3 Pendaftaran dan verifikasi panti
 
 1. PJ masuk ke dashboard yayasan. Jika belum punya panti, tampil formulir pendaftaran.
@@ -1572,6 +1584,11 @@ Route berikut diperoleh dari `php artisan route:list --json --except-vendor` pad
 | GET / HEAD | `/panti/foto/{id}` | `panti.foto` | `PantiVerificationController@foto` | `web`, `auth` |
 | GET / HEAD | `/register` | `register` | `AuthController@showRegister` | `web`, `guest` |
 | POST | `/register` | `register.post` | `AuthController@register` | `web`, `guest`, `throttle:5,1` |
+| GET / HEAD | `/lupa-kata-sandi` | `password.request` | `PasswordResetController@showRequest` | `web`, `guest` |
+| POST | `/lupa-kata-sandi` | `password.email` | `PasswordResetController@sendLink` | `web`, `guest`, `throttle:5,1,lupa-sandi` |
+| GET / HEAD | `/reset-kata-sandi/{token}` | `password.reset` | `PasswordResetController@showReset` | `web`, `guest` |
+| POST | `/reset-kata-sandi/{token}` | `password.update` | `PasswordResetController@reset` | `web`, `guest`, `throttle:5,1,reset-sandi` |
+| GET / HEAD | `/kotak-surat-demo` | `kotak-surat.index` | `DemoMailboxController@index` | `web` |
 | POST | `/yayasan/bukti/{id}` | `yayasan.bukti.store` | `HandoverEvidenceController@submitPj` | `web`, `auth`, `role:pj` |
 | POST | `/yayasan/daftar-panti` | `yayasan.panti.store` | `YayasanController@storePanti` | `web`, `auth`, `role:pj` |
 | PATCH | `/yayasan/daftar-panti` | `yayasan.panti.resubmit` | `YayasanController@resubmitPanti` | `web`, `auth`, `role:pj` |
