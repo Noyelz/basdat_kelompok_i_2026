@@ -73,6 +73,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/zakat-maal/draft', [MaalCheckoutController::class, 'destroyDraft'])->name('maal.draft.destroy');
         Route::get('/pembayaran/{id}', [SimulationPaymentController::class, 'show'])->whereNumber('id')->name('payment.show');
         Route::post('/pembayaran/{id}/batalkan', [SimulationPaymentController::class, 'cancel'])->whereNumber('id')->name('payment.cancel');
+        Route::post('/pembayaran/{id}/metode', [SimulationPaymentController::class, 'chooseMethod'])->whereNumber('id')->name('payment.method');
         Route::get('/riwayat', [MuzakkiController::class, 'riwayat'])->name('riwayat');
         Route::get('/profil', [MuzakkiController::class, 'profil'])->name('profil');
         Route::post('/profil', [MuzakkiController::class, 'updateProfil'])->name('profil.update');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TransaksiZakat;
+use App\Support\PembayaranSimulasi;
 use Carbon\CarbonImmutable;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\SvgWriter;
@@ -128,6 +129,35 @@ class SimulationPaymentController extends Controller
             ->with('success', $baruDibayar
                 ? 'Konfirmasi pembayaran berhasil dicatat. Penyaluran tetap menunggu proses panitia.'
                 : 'Konfirmasi pembayaran untuk QR ini sudah tercatat.');
+    }
+
+    public function chooseMethod(Request $request, int $id): RedirectResponse
+    {
+        $kode = (string) $request->input('metode');
+
+        DB::transaction(function () use ($request, $id, $kode): void {
+            $pesanan = DB::table('transaksi_zakat')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($pesanan && $pesanan->user_id === $request->user()->id, 404);
+            abort_unless(
+                $pesanan->status_pembayaran === 'pending' && CarbonImmutable::parse($pesanan->expired_at)->isFuture(),
+                422,
+                'Metode hanya dapat dipilih selagi pesanan menunggu pembayaran.'
+            );
+
+            $metode = DB::table('metode_pembayaran')->where('kode', $kode)->where('is_active', true)->first();
+            if (! $metode) {
+                throw ValidationException::withMessages(['metode' => 'Metode pembayaran tidak tersedia.']);
+            }
+
+            DB::table('transaksi_zakat')->where('id', $id)->update([
+                'metode_pembayaran_id' => $metode->id,
+                'metode_pembayaran' => $metode->kode,
+                'payment_gateway_ref' => PembayaranSimulasi::nomorVa($metode->kode, $id),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('muzakki.payment.show', $id);
     }
 
     public function cancel(Request $request, int $id): RedirectResponse
