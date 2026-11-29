@@ -95,6 +95,100 @@ class PembayaranMetodeTest extends TestCase
         $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'metode_pembayaran' => null]);
     }
 
+    public function test_confirm_button_records_chosen_method(): void
+    {
+        $this->freezeTime();
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'VA_BRI']);
+
+        $this->actingAs($muzakki)->post(route('muzakki.payment.confirm', $id))
+            ->assertRedirectToRoute('muzakki.payment.show', $id)
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
+        $pesanan = DB::table('transaksi_zakat')->where('id', $id)->first();
+        $this->assertSame('simulated_paid', $pesanan->status_pembayaran);
+        $this->assertSame('VA_BRI', $pesanan->metode_pembayaran);
+        $this->assertNotNull($pesanan->paid_at);
+        $this->assertSame('menunggu_alokasi', $pesanan->status_penyaluran);
+        $this->assertDatabaseHas('percobaan_pembayaran', ['transaksi_id' => $id, 'status' => 'simulated_paid']);
+        $this->assertDatabaseHas('reservasi_stok', ['transaksi_id' => $id, 'status' => 'active']);
+    }
+
+    public function test_confirm_without_method_is_rejected(): void
+    {
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+
+        $this->actingAs($muzakki)->from(route('muzakki.payment.show', $id))
+            ->post(route('muzakki.payment.confirm', $id))
+            ->assertSessionHasErrors(['metode' => 'Pilih metode pembayaran terlebih dahulu.']);
+
+        $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'status_pembayaran' => 'pending']);
+    }
+
+    public function test_second_confirm_does_not_pay_again(): void
+    {
+        $this->freezeTime();
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'QRIS']);
+        $this->actingAs($muzakki)->post(route('muzakki.payment.confirm', $id));
+        $dibayarPada = DB::table('transaksi_zakat')->where('id', $id)->value('paid_at');
+        $this->travel(1)->minutes();
+
+        $this->actingAs($muzakki)->post(route('muzakki.payment.confirm', $id))->assertSessionHasNoErrors();
+
+        $this->assertSame($dibayarPada, DB::table('transaksi_zakat')->where('id', $id)->value('paid_at'));
+        $this->assertSame(1, DB::table('audit_log')->where('aksi', 'pembayaran.simulasi_dibayar')->count());
+    }
+
+    public function test_expired_order_cannot_be_confirmed(): void
+    {
+        $this->freezeTime();
+        [$muzakki, $id] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'QRIS']);
+        $this->travel(31)->minutes();
+
+        $this->actingAs($muzakki)->from(route('muzakki.payment.show', $id))
+            ->post(route('muzakki.payment.confirm', $id))
+            ->assertSessionHasErrors('qr');
+
+        $this->assertDatabaseMissing('transaksi_zakat', ['id' => $id, 'status_pembayaran' => 'simulated_paid']);
+        $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'paid_at' => null]);
+    }
+
+    public function test_other_muzakki_cannot_confirm(): void
+    {
+        [, $id] = $this->buatPesananMenunggu();
+        DB::table('transaksi_zakat')->where('id', $id)->update(['metode_pembayaran' => 'QRIS', 'metode_pembayaran_id' => $this->metodeId('QRIS')]);
+        $lain = User::factory()->create(['role' => 'pemberi', 'is_active' => true]);
+
+        $this->actingAs($lain)->post(route('muzakki.payment.confirm', $id))->assertNotFound();
+
+        $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'status_pembayaran' => 'pending']);
+    }
+
+    public function test_scan_page_payment_without_method_records_qris(): void
+    {
+        [, $id, $token] = $this->buatPesananMenunggu();
+
+        $this->post(route('muzakki.payment.pay', $token))->assertRedirectToRoute('muzakki.payment.scan', $token);
+
+        $this->assertDatabaseHas('transaksi_zakat', [
+            'id' => $id, 'status_pembayaran' => 'simulated_paid',
+            'metode_pembayaran' => 'QRIS', 'metode_pembayaran_id' => $this->metodeId('QRIS'),
+        ]);
+    }
+
+    public function test_scan_page_payment_keeps_chosen_ewallet(): void
+    {
+        [$muzakki, $id, $token] = $this->buatPesananMenunggu();
+        $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'EW_DANA']);
+
+        $this->post(route('muzakki.payment.pay', $token));
+
+        $this->assertDatabaseHas('transaksi_zakat', ['id' => $id, 'status_pembayaran' => 'simulated_paid', 'metode_pembayaran' => 'EW_DANA']);
+    }
+
     private function metodeId(string $kode): int
     {
         return (int) DB::table('metode_pembayaran')->where('kode', $kode)->value('id');
