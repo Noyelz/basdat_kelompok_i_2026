@@ -173,7 +173,18 @@ Faktur boleh PDF/gambar maksimum 5 MB. Faktur bisa dilengkapi belakangan jika be
 
 **Pada tahap ini stok belum keluar gudang.** Reservasi hanya mengurangi bagian yang ditawarkan kepada orang lain. Satu pesanan bisa memakai beberapa lot bila lot tertua tidak mencukupi.
 
-### 3.6 QR simulasi, termasuk scan dari HP tanpa login
+### 3.6 Pembayaran simulasi: QRIS, Virtual Account, dan e-wallet
+
+Muzakki memilih metode di halaman detail pesanan (`POST muzakki.payment.method`) dan boleh menggantinya selagi pesanan masih `pending`. Daftar metode ada di tabel referensi `metode_pembayaran` (diisi migration): QRIS; VA BSI, BRI, BNI, Mandiri, BCA; GoPay, OVO, DANA, ShopeePay. Pilihan disimpan di `transaksi_zakat.metode_pembayaran_id` (dan kodenya di `metode_pembayaran`).
+
+| Kanal | Yang tampil |
+| --- | --- |
+| QRIS dan e-wallet | QR berisi tautan halaman scan publik |
+| Virtual Account | Nomor VA dummy (prefiks bank + id transaksi 12 digit) dan tombol salin; disimpan di `payment_gateway_ref` |
+
+Semua kanal diakhiri tombol **Saya sudah bayar (simulasi)** (`POST muzakki.payment.confirm`) dan halaman selalu bertanda "Simulasi — tidak ada uang yang ditransfer". Pembayaran lewat scan tanpa memilih metode dicatat sebagai QRIS. Logika pencatatan ada di `App\Support\PembayaranSimulasi::catat` (kunci baris, tidak bisa membayar dua kali, batas 30 menit). Tidak ada input nomor kartu, PIN, atau rekening.
+
+#### Halaman scan QR, termasuk dari HP tanpa login
 
 Ada dua halaman yang berbeda:
 
@@ -1025,10 +1036,11 @@ Header bersama fitrah dan maal: siapa memesan, panti mana, total, komponen harga
 | `ongkir_snapshot` | `decimal(18,2)` | Tidak | Ongkir checkout fitrah yang tetap pada transaksi lama. |
 | `total_nominal` | `decimal(18,2)` | Tidak | Total tagihan rupiah: seluruh komponen fitrah atau total zakat wajib maal. |
 | `mode_pembayaran` | `varchar(20)` | Tidak | Mode alur aktif simulation; belum ada gateway uang nyata. |
-| `metode_pembayaran` | `varchar(50)` | Ya | Label metode QR simulasi pada alur saat ini. |
+| `metode_pembayaran` | `varchar(50)` | Ya | Kode metode yang dipilih (mis. QRIS, VA_BCA); null bila belum dipilih. |
+| `metode_pembayaran_id` | `bigint unsigned` | Ya | FK ke `metode_pembayaran`; dasar analisis metode bayar (DW 3). |
 | `status_pembayaran` | `varchar(25)` | Tidak | pending, simulated_paid, cancelled, expired pada alur aktif. |
 | `status_penyaluran` | `varchar(30)` | Tidak | Keadaan pekerjaan penyaluran, terpisah dari pembayaran. |
-| `payment_gateway_ref` | `varchar(100)` | Ya | Tempat referensi gateway yang belum digunakan integrasi nyata. |
+| `payment_gateway_ref` | `varchar(100)` | Ya | Nomor Virtual Account dummy bila metode VA; belum ada integrasi gateway nyata. |
 | `qr_payload` | `text` | Ya | Token acak terenkripsi untuk membentuk tautan QR, bukan gambar/foto pembayaran. |
 | `catatan_doa` | `text` | Ya | Catatan doa opsional muzakki ketika pesan fitrah. |
 | `expired_at` | `timestamp` | Ya | Waktu berakhir masa berlaku pembayaran pending/QR. |
@@ -1518,6 +1530,8 @@ Route berikut diperoleh dari `php artisan route:list --json --except-vendor` pad
 | GET / HEAD | `/muzakki/dashboard` | `muzakki.dashboard` | `MuzakkiController@index` | `web`, `auth`, `role:pemberi` |
 | GET / HEAD | `/muzakki/pembayaran/{id}` | `muzakki.payment.show` | `SimulationPaymentController@show` | `web`, `auth`, `role:pemberi` |
 | POST | `/muzakki/pembayaran/{id}/batalkan` | `muzakki.payment.cancel` | `SimulationPaymentController@cancel` | `web`, `auth`, `role:pemberi` |
+| POST | `/muzakki/pembayaran/{id}/metode` | `muzakki.payment.method` | `SimulationPaymentController@chooseMethod` | `web`, `auth`, `role:pemberi` |
+| POST | `/muzakki/pembayaran/{id}/bayar` | `muzakki.payment.confirm` | `SimulationPaymentController@confirm` | `web`, `auth`, `role:pemberi`, `throttle:10,1` |
 | GET / HEAD | `/muzakki/profil` | `muzakki.profil` | `MuzakkiController@profil` | `web`, `auth`, `role:pemberi` |
 | POST | `/muzakki/profil` | `muzakki.profil.update` | `MuzakkiController@updateProfil` | `web`, `auth`, `role:pemberi` |
 | POST | `/muzakki/profil/preferensi-notifikasi` | `muzakki.profil.notifikasi` | `MuzakkiController@updateNotificationPreferences` | `web`, `auth`, `role:pemberi` |
