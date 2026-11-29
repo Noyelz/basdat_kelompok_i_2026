@@ -16,6 +16,8 @@ use App\Http\Controllers\OperationalReportController;
 use App\Http\Controllers\PanitiaController;
 use App\Http\Controllers\PantiVerificationController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PermintaanPantiController;
+use App\Http\Controllers\PetaZakatController;
 use App\Http\Controllers\SimulationPaymentController;
 use App\Http\Controllers\YayasanController;
 use Illuminate\Support\Facades\Auth;
@@ -70,6 +72,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/panti/foto/{id}', [PantiVerificationController::class, 'foto'])->whereNumber('id')->name('panti.foto');
     Route::get('/bukti/foto/{id}', [HandoverEvidenceController::class, 'foto'])->whereNumber('id')->name('bukti.foto');
 
+    // Analitik persebaran zakat (panitia dan admin)
+    Route::prefix('analitik')->name('analitik.')->middleware('role:panitia,admin')->group(function () {
+        Route::get('/peta', [PetaZakatController::class, 'index'])->name('peta');
+        Route::get('/peta/data', [PetaZakatController::class, 'data'])->name('peta.data');
+    });
+
     // Group Route Muzakki
     Route::prefix('muzakki')->name('muzakki.')->middleware('role:pemberi')->group(function () {
         Route::get('/dashboard', [MuzakkiController::class, 'index'])->name('dashboard');
@@ -97,6 +105,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/rekening', [BankChangeRequestController::class, 'index'])->name('rekening.index');
         Route::patch('/rekening/{id}', [BankChangeRequestController::class, 'review'])->whereNumber('id')->name('rekening.review');
         Route::get('/gudang', [InventoryController::class, 'index'])->name('gudang.index');
+        Route::patch('/permintaan/{id}', [PermintaanPantiController::class, 'review'])->whereNumber('id')->name('permintaan.review');
+        Route::get('/stok-gudang', [InventoryController::class, 'stockByWarehouse'])->name('stok.index');
         Route::post('/vendor', [InventoryController::class, 'storeVendor'])->name('vendor.store');
         Route::patch('/vendor/{id}', [InventoryController::class, 'updateVendor'])->whereNumber('id')->name('vendor.update');
         Route::delete('/vendor/{id}', [InventoryController::class, 'destroyVendor'])->whereNumber('id')->name('vendor.destroy');
@@ -125,6 +135,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/daftar-panti', [YayasanController::class, 'storePanti'])->name('panti.store');
         Route::patch('/daftar-panti', [YayasanController::class, 'resubmitPanti'])->name('panti.resubmit');
         Route::post('/rekening', [BankChangeRequestController::class, 'store'])->name('rekening.store');
+        Route::post('/permintaan', [PermintaanPantiController::class, 'store'])->name('permintaan.store');
+        Route::post('/permintaan/{id}/tutup', [PermintaanPantiController::class, 'close'])->whereNumber('id')->name('permintaan.close');
         Route::post('/bukti/{id}', [HandoverEvidenceController::class, 'submitPj'])->whereNumber('id')->name('bukti.store');
     });
 

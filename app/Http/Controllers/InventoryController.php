@@ -16,6 +16,54 @@ use Throwable;
 
 class InventoryController extends Controller
 {
+    /**
+     * Stok beras tiap gudang provinsi, termasuk gudang yang masih kosong.
+     */
+    public function stockByWarehouse(): View
+    {
+        $ditahan = DB::table('reservasi_stok')
+            ->where('status', 'active')
+            ->groupBy('lot_beras_id')
+            ->selectRaw('lot_beras_id, SUM(jumlah_kg) AS jumlah');
+        $stok = DB::table('lot_beras')
+            ->join('pembelian_beras', 'pembelian_beras.id', '=', 'lot_beras.pembelian_beras_id')
+            ->join('katalog_beras', 'katalog_beras.id', '=', 'lot_beras.katalog_beras_id')
+            ->leftJoinSub($ditahan, 'ditahan', 'ditahan.lot_beras_id', '=', 'lot_beras.id')
+            ->groupBy('pembelian_beras.gudang_id', 'katalog_beras.id', 'katalog_beras.nama_beras')
+            ->orderBy('katalog_beras.nama_beras')
+            ->selectRaw('pembelian_beras.gudang_id, katalog_beras.nama_beras, SUM(lot_beras.sisa_kg) AS sisa_kg, SUM(COALESCE(ditahan.jumlah, 0)) AS reservasi_kg')
+            ->get()
+            ->map(function ($baris) {
+                $baris->sisa_kg = number_format((float) $baris->sisa_kg, 2, '.', '');
+                $baris->reservasi_kg = number_format((float) $baris->reservasi_kg, 2, '.', '');
+                $baris->tersedia_kg = bcsub($baris->sisa_kg, $baris->reservasi_kg, 2);
+
+                return $baris;
+            })
+            ->groupBy('gudang_id');
+
+        $jumlah = fn ($baris, string $kolom): string => $baris->reduce(fn (string $total, $item): string => bcadd($total, $item->{$kolom}, 2), '0.00');
+        $daftar = DB::table('gudang')
+            ->orderBy('provinsi')
+            ->get(['id', 'nama', 'provinsi', 'kota_kabupaten'])
+            ->map(function ($gudang) use ($stok, $jumlah) {
+                $gudang->rincian = ($stok[$gudang->id] ?? collect())->values();
+                foreach (['sisa_kg', 'reservasi_kg', 'tersedia_kg'] as $kolom) {
+                    $gudang->{$kolom} = $jumlah($gudang->rincian, $kolom);
+                }
+
+                return $gudang;
+            });
+        $total = [
+            'sisa_kg' => $jumlah($daftar, 'sisa_kg'),
+            'reservasi_kg' => $jumlah($daftar, 'reservasi_kg'),
+            'tersedia_kg' => $jumlah($daftar, 'tersedia_kg'),
+            'terisi' => $daftar->filter(fn ($gudang) => bccomp($gudang->sisa_kg, '0', 2) > 0)->count(),
+        ];
+
+        return view('panitia.stok-gudang', compact('daftar', 'total'));
+    }
+
     public function index(Request $request): View
     {
         $vendor = DB::table('vendor')

@@ -16,6 +16,24 @@
 <h1 class="h3-title">Panti & verifikasi</h1>
 <p class="text-muted">Periksa izin, foto, penerima yang layak, dan jarak jalan dari gudang Surabaya sebelum menerima panti.</p>
 
+@if ($permintaan->isNotEmpty())
+    <section class="card border-0 shadow-sm mb-4"><div class="card-body">
+        <h2 class="h5">Permintaan kebutuhan menunggu pemeriksaan ({{ $permintaan->count() }})</h2>
+        @foreach ($permintaan as $minta)
+            <div class="border-top py-3">
+                <strong>{{ $minta->nama_panti }}</strong> <small class="text-muted">· {{ $minta->provinsi }}</small>
+                @include('partials.permintaan-panti', ['minta' => $minta])
+                <form method="POST" action="{{ route('panitia.permintaan.review', $minta->id) }}" class="d-flex flex-wrap gap-2 mt-2">
+                    @csrf
+                    @method('PATCH')
+                    <input name="catatan" class="form-control form-control-sm" style="max-width:360px" placeholder="Alasan (wajib bila ditolak)" maxlength="1000">
+                    <button class="btn btn-sm btn-success" name="status" value="disetujui" type="submit">Setujui</button>
+                    <button class="btn btn-sm btn-outline-danger" name="status" value="ditolak" type="submit">Tolak</button>
+                </form>
+            </div>
+        @endforeach
+    </div></section>
+@endif
 @forelse ($panti as $item)
     @php($verifikasiIni = (int) old('panti_id', 0) === (int) $item->id && old('hasil') === 'verified')
     @php($penolakanIni = (int) old('panti_id', 0) === (int) $item->id && old('hasil') === 'rejected')

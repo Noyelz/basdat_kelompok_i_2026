@@ -46,6 +46,9 @@
                 <a class="nav-link {{ request()->routeIs('panitia.gudang.*') ? 'active' : '' }}" href="{{ route('panitia.gudang.index') }}">Vendor & Gudang</a>
             </li>
             <li>
+                <a class="nav-link {{ request()->routeIs('panitia.stok.*') ? 'active' : '' }}" href="{{ route('panitia.stok.index') }}">Stok Gudang</a>
+            </li>
+            <li>
                 <a class="nav-link {{ request()->routeIs('panitia.distribusi.*') ? 'active' : '' }}" href="{{ route('panitia.distribusi.index') }}">Pesanan & Distribusi</a>
             </li>
             <li>
@@ -53,6 +56,9 @@
             </li>
             <li>
                 <a class="nav-link {{ request()->routeIs('panitia.laporan.*') ? 'active' : '' }}" href="{{ route('panitia.laporan.index') }}">Laporan</a>
+            </li>
+            <li>
+                <a class="nav-link" href="{{ route('analitik.peta') }}">Peta Zakat</a>
             </li>
         </ul>
 

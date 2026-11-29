@@ -54,7 +54,11 @@ class YayasanController extends Controller
                 ->get(['alokasi_transaksi.*', 'transaksi_zakat.kode_transaksi', 'transaksi_zakat.jenis_zakat', 'bukti_panitia.id as bukti_panitia_id', 'bukti_pj.id as bukti_pj_id'])
             : collect();
 
-        return view('yayasan.dashboard', compact('yayasan', 'bank', 'catatanVerifikasi', 'permohonanRekening', 'alokasi', 'notifikasi'));
+        $permintaan = $yayasan
+            ? DB::table('permintaan_panti')->where('yayasan_id', $yayasan->id)->orderByDesc('id')->limit(10)->get()
+            : collect();
+
+        return view('yayasan.dashboard', compact('yayasan', 'bank', 'catatanVerifikasi', 'permohonanRekening', 'alokasi', 'notifikasi', 'permintaan'));
     }
 
     public function storePanti(Request $request): RedirectResponse

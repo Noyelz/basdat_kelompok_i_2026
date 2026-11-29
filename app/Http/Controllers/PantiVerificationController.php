@@ -35,7 +35,13 @@ class PantiVerificationController extends Controller
             ->orderBy('wilayah_layanan.provinsi')
             ->get(['wilayah_layanan.id', 'wilayah_layanan.provinsi', 'wilayah_layanan.is_active']);
 
-        return view('panitia.panti', compact('panti', 'foto', 'wilayah'));
+        $permintaan = DB::table('permintaan_panti')
+            ->join('yayasan', 'yayasan.id', '=', 'permintaan_panti.yayasan_id')
+            ->where('permintaan_panti.status', 'menunggu')
+            ->orderBy('permintaan_panti.id')
+            ->get(['permintaan_panti.*', 'yayasan.nama as nama_panti', 'yayasan.provinsi']);
+
+        return view('panitia.panti', compact('panti', 'foto', 'wilayah', 'permintaan'));
     }
 
     public function update(Request $request, int $id): RedirectResponse
