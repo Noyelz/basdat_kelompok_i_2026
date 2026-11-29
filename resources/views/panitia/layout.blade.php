@@ -57,6 +57,9 @@
             <li>
                 <a class="nav-link {{ request()->routeIs('panitia.laporan.*') ? 'active' : '' }}" href="{{ route('panitia.laporan.index') }}">Laporan</a>
             </li>
+            <li>
+                <a class="nav-link" href="{{ route('analitik.peta') }}">Peta Zakat</a>
+            </li>
         </ul>
 
         <div class="app-nav-user">

@@ -17,6 +17,7 @@ use App\Http\Controllers\PanitiaController;
 use App\Http\Controllers\PantiVerificationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PermintaanPantiController;
+use App\Http\Controllers\PetaZakatController;
 use App\Http\Controllers\SimulationPaymentController;
 use App\Http\Controllers\YayasanController;
 use Illuminate\Support\Facades\Auth;
@@ -70,6 +71,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/ganti-kata-sandi', [AuthController::class, 'changePassword'])->name('password.change.store');
     Route::get('/panti/foto/{id}', [PantiVerificationController::class, 'foto'])->whereNumber('id')->name('panti.foto');
     Route::get('/bukti/foto/{id}', [HandoverEvidenceController::class, 'foto'])->whereNumber('id')->name('bukti.foto');
+
+    // Analitik persebaran zakat (panitia dan admin)
+    Route::prefix('analitik')->name('analitik.')->middleware('role:panitia,admin')->group(function () {
+        Route::get('/peta', [PetaZakatController::class, 'index'])->name('peta');
+        Route::get('/peta/data', [PetaZakatController::class, 'data'])->name('peta.data');
+    });
 
     // Group Route Muzakki
     Route::prefix('muzakki')->name('muzakki.')->middleware('role:pemberi')->group(function () {
