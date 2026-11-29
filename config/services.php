@@ -8,7 +8,7 @@ return [
         'exchange_url' => 'https://api.frankfurter.dev/v2/rate/usd/idr',
         'daily_at' => '09:30',
         'timezone' => 'Asia/Jakarta',
-        'max_age_days' => 7,
+        'max_age_days' => (int) env('GOLD_PRICE_MAX_AGE_DAYS', 7),
     ],
 
     /*
