@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AnalitikDw;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,13 @@ class PetaZakatController extends Controller
             ->push((int) now('Asia/Jakarta')->year)
             ->unique()->sortDesc()->values();
 
-        return view('analitik.peta', compact('tahun'));
+        try {
+            $ringkasan = AnalitikDw::nasional();
+        } catch (QueryException) {
+            $ringkasan = null; // zakat_dw belum dibuat atau belum diisi ETL
+        }
+
+        return view('analitik.peta', compact('tahun', 'ringkasan'));
     }
 
     public function data(Request $request): JsonResponse

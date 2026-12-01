@@ -64,6 +64,22 @@ class EtlDwTest extends TestCase
         $this->assertSame(2, DB::connection('dw')->table('etl_log')->count());
     }
 
+    public function test_map_page_shows_national_summary_from_the_warehouse(): void
+    {
+        $this->withoutVite();
+        $this->seedProvinsi();
+        $panti = $this->buatPanti('Jawa Timur', 'Kota Surabaya', ['jumlah_mustahik_layak' => 10]);
+        $this->bayar($panti, 'mal', '2500000000.00', '2026-03-10 05:00:00', 'selesai');
+        $this->artisan('app:etl-dw')->assertSuccessful();
+
+        $this->actingAs(User::factory()->create(['role' => 'panitia', 'is_active' => true]))
+            ->get(route('analitik.peta'))
+            ->assertOk()
+            ->assertSee('Zakat maal tersalur')
+            ->assertSee('Rp2,50 miliar')
+            ->assertSee('1</b> sudah menerima zakat', false);
+    }
+
     private function bayar(int $panti, string $jenis, string $total, ?string $dibayarUtc, string $salur = 'menunggu_alokasi', array $ubah = []): int
     {
         return DB::table('transaksi_zakat')->insertGetId([

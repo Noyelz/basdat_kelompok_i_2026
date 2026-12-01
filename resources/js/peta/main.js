@@ -76,7 +76,7 @@ function tulisPanel(namaKab = []) {
             + daftar(`Belum ada panti (${tanpa.length})`, tanpa.slice(0, 8).map(([n]) => aman(n)))
             + `<p class="redup">Gudang beras: ${aman(d.ibu_kota)} · ${angka(d.panti)} panti · ${angka(d.mustahik)} penerima</p>`;
     }
-    $('panel').innerHTML = html;
+    if ($('panel')) $('panel').innerHTML = html;
 }
 
 function tulisLegenda() {
@@ -390,5 +390,5 @@ async function muat() {
     }
 })();
 function galat(e) {
-    $('panel').innerHTML = `<p class="artinya">Peta gagal dimuat: ${aman(e.message)}. Muat ulang halaman.</p>`;
+    ($('panel') || $('remah')).innerHTML = `<p class="artinya">Peta gagal dimuat: ${aman(e.message)}. Muat ulang halaman.</p>`;
 }
