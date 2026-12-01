@@ -25,18 +25,7 @@
         #legenda span { display:flex; align-items:center; gap:5px; }
         #legenda i { width:14px; height:14px; border-radius:4px; display:inline-block; }
         #legenda i.arsir { background-image:repeating-linear-gradient(45deg,transparent 0 3px,#8f8a78 3px 5px); }
-        #panel { max-height:calc(min(68vh,640px) + 90px); overflow:auto; }
-        #panel h2 { font-family:Georgia,serif; color:#325c1c; margin:0 0 6px; }
-        #panel h3 { font-size:14px; margin:14px 0 4px; }
-        #panel ol { margin:0; padding-left:20px; font-size:13px; line-height:1.7; }
-        #panel ol span { float:right; font-weight:700; }
-        .artinya { background:#fff7dc; border-left:4px solid #ffc933; border-radius:8px; padding:8px 10px; font-size:13px; }
-        .cakupan { font-size:42px; font-weight:800; color:#325c1c; line-height:1; }
         .redup { color:#5b6b52; font-size:12px; }
-        .ukur { background:#eef4e9; border-radius:12px; padding:10px; margin-top:8px; }
-        .ukur .besar { font-size:20px; font-weight:800; color:#325c1c; }
-        .bar { height:8px; background:#fff; border-radius:99px; overflow:hidden; margin-top:6px; }
-        .bar i { display:block; height:100%; background:#325c1c; }
         #tip { position:fixed; z-index:20; pointer-events:none; background:#263b20; color:#fff; border-radius:10px; padding:8px 10px; font-size:12px; max-width:250px; line-height:1.5; }
     </style>
     @vite('resources/js/peta/main.js')
@@ -84,7 +73,7 @@
                 <div id="legenda"></div>
             </div>
         </div>
-        <p class="redup">Angka diambil dari transaksi di website (zakat yang sudah dibayar; nilai fitrah = nilai berasnya). Batas wilayah © Badan Informasi Geospasial, dipakai untuk pendidikan non-komersial, diolah dari github.com/dmxsan/indonesia-admin-boundaries. Ilustrasi pakaian adat disederhanakan.</p>
+        <p class="redup">Ringkasan di atas dari data warehouse zakat_dw; warna peta dari zakat yang sudah dibayar (fitrah dinilai dari berasnya). Batas wilayah © Badan Informasi Geospasial, dipakai untuk pendidikan non-komersial, diolah dari github.com/dmxsan/indonesia-admin-boundaries. Ilustrasi pakaian adat disederhanakan.</p>
     </div>
     <div id="tip" hidden></div>
 </body>

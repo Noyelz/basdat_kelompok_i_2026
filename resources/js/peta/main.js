@@ -26,8 +26,10 @@ const GESER = {
 
 // Mode provinsi: halaman analisis satu provinsi membuka peta langsung di provinsi itu.
 const modeProvinsi = akar.dataset.provinsi || null;
+const modeKab = akar.dataset.kab || null; // halaman kab/kota: hanya wilayah ini yang disorot
 const statusKab = modeProvinsi ? JSON.parse(akar.dataset.status || '{}') : null;
-const STATUS = { menerima: ['#325c1c', 'Sudah menerima zakat'], belum: ['#e3a82b', 'Punya panti, belum menerima'], tanpa_panti: ['#d7d3c4', 'Belum ada panti mitra'] };
+const STATUS = { menerima: ['#325c1c', 'Sudah menerima zakat (klik untuk melihat pantinya)'], belum: ['#d7d3c4', 'Belum menerima'] };
+const statusDari = (nama) => (statusKab?.[nama] === 'menerima' ? 'menerima' : 'belum');
 
 let geoNasional = [];
 let data = { provinsi: {}, kabkota: {} };
@@ -86,8 +88,12 @@ function tulisPanel(namaKab = []) {
 
 function tulisLegenda() {
     const kotak = (warna, teks, kelas = '') => `<span><i class="${kelas}" style="background-color:${warna}"></i>${teks}</span>`;
+    if (modeKab) {
+        $('legenda').innerHTML = '';
+        return;
+    }
     if (modeProvinsi) {
-        $('legenda').innerHTML = Object.entries(STATUS).map(([k, [w, t]]) => kotak(w, t, k === 'tanpa_panti' ? 'arsir' : '')).join('') + '<small>Arahkan kursor ke kabupaten/kota untuk melihat rinciannya.</small>';
+        $('legenda').innerHTML = Object.values(STATUS).map(([w, t]) => kotak(w, t)).join('');
         return;
     }
     $('legenda').innerHTML = pilihan
@@ -101,8 +107,10 @@ const tipProvinsi = (nama) => `<b>${aman(nama)}</b><br><small>${aman(BAJU[nama]?
 function tipKab(nama) {
     const w = wilayah(pilihan, nama);
     if (statusKab) {
-        const s = statusKab[nama] || 'tanpa_panti';
-        return `<b>${aman(nama)}</b><br>${STATUS[s][1]}<br>Beras fitrah ${berat(w.beras)}<br><small>${angka(w.panti)} panti · ${angka(w.mustahik)} penerima</small>`;
+        if (modeKab && nama !== modeKab) return `<b>${aman(nama)}</b>`;
+        const s = statusDari(nama);
+        if (modeKab) return `<b>${aman(nama)}</b><br>${angka(w.panti)} panti mitra`;
+        return `<b>${aman(nama)}</b><br>${s === 'menerima' ? 'Sudah menerima zakat' : 'Belum menerima'}<br><small>${angka(w.panti)} panti mitra${s === 'menerima' ? ' · klik untuk rincian' : ''}</small>`;
     }
     const kategori = KATEGORI[w[`kategori_${dasar()}`]][1];
     return `<b>${aman(nama)}</b><br>${kategori}${w[`indeks_${dasar()}`] ? ` · indeks ${w[`indeks_${dasar()}`]}` : ''}<br>${ringkas(w)}<br><small>${angka(w.panti)} panti · ${angka(w.mustahik)} penerima</small>`;
@@ -198,10 +206,11 @@ function buatTokoh(provinsi, diNasional = true) {
     return sprite;
 }
 
-function arahkanKamera(pusat, jarak, lama = 800) {
+function arahkanKamera(pusat, jarak, lama = 800, tegak = false) {
     const dariT = kontrol.target.clone();
     const dariP = kamera.position.clone();
-    const keP = pusat.clone().add(new THREE.Vector3(0, jarak * 0.78, jarak * 0.63));
+    // tegak: dilihat hampir dari atas, agar dinding wilayah sekitar tidak menutupi wilayah kecil.
+    const keP = pusat.clone().add(tegak ? new THREE.Vector3(0, jarak * 0.97, jarak * 0.25) : new THREE.Vector3(0, jarak * 0.78, jarak * 0.63));
     gerak(lama, (p) => {
         kontrol.target.lerpVectors(dariT, pusat, p);
         kamera.position.lerpVectors(dariP, keP, p);
@@ -220,7 +229,7 @@ function mulai3D() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     panggung.appendChild(renderer.domElement);
     kontrol = new OrbitControls(kamera, renderer.domElement);
-    Object.assign(kontrol, { minPolarAngle: 0.15, maxPolarAngle: 1.15, minAzimuthAngle: -0.45, maxAzimuthAngle: 0.45, minDistance: 3, maxDistance: 90, screenSpacePanning: false });
+    Object.assign(kontrol, { minPolarAngle: 0.15, maxPolarAngle: 1.15, minAzimuthAngle: -0.45, maxAzimuthAngle: 0.45, minDistance: modeKab ? 0.4 : 3, maxDistance: 90, screenSpacePanning: false });
     kontrol.addEventListener('change', gambar);
     scene.add(new THREE.HemisphereLight('#ffffff', '#b9c4a8', 2.2));
     const matahari = new THREE.DirectionalLight('#fff3d2', 1.1);
@@ -248,7 +257,8 @@ function mulai3D() {
     renderer.domElement.addEventListener('pointerdown', (e) => { tekan = [e.clientX, e.clientY]; });
     renderer.domElement.addEventListener('pointermove', (e) => {
         const h = kena(e);
-        renderer.domElement.style.cursor = h ? 'pointer' : 'grab';
+        const bisaKlik = h && (h.jenis === 'provinsi' || (modeProvinsi && !modeKab && statusDari(h.nama) === 'menerima'));
+        renderer.domElement.style.cursor = bisaKlik ? 'pointer' : 'grab';
         tampilTip(e, h ? (h.jenis === 'provinsi' ? tipProvinsi(h.nama) : tipKab(h.nama)) : '');
     });
     renderer.domElement.addEventListener('pointerleave', () => { tip.hidden = true; });
@@ -257,6 +267,7 @@ function mulai3D() {
         if (!tekan || Math.hypot(e.clientX - tekan[0], e.clientY - tekan[1]) > 5) return;
         const h = kena(e);
         if (h?.jenis === 'provinsi') keHalamanProvinsi(h.nama);
+        else if (h?.jenis === 'kab') keHalamanKab(h.nama);
     });
 
     const ukur = () => {
@@ -291,9 +302,8 @@ function warnai() {
         if (!g.userData.nama) return;
         const m = g.userData.atas;
         if (statusKab) {
-            const s = statusKab[g.userData.nama] || 'tanpa_panti';
-            m.map = s === 'tanpa_panti' ? teksturArsir : null;
-            m.color.set(s === 'tanpa_panti' ? '#ffffff' : STATUS[s][0]);
+            m.map = null;
+            m.color.set(modeKab && g.userData.nama !== modeKab ? '#ece9dd' : STATUS[statusDari(g.userData.nama)][0]);
             m.needsUpdate = true;
             return;
         }
@@ -310,6 +320,18 @@ async function keHalamanProvinsi(nama) {
     if (modeProvinsi || !akar.dataset.halaman) return buka(nama);
     await buka(nama);
     setTimeout(() => { location.href = `${akar.dataset.halaman}/${slug(nama)}`; }, renderer ? 950 : 0);
+}
+
+// Klik kab/kota hijau di halaman provinsi: kamera mendekat ke kab/kota itu, lalu buka halaman pantinya.
+function keHalamanKab(nama) {
+    if (!modeProvinsi || modeKab || statusDari(nama) !== 'menerima') return;
+    const g = grupKab?.children.find((c) => c.userData.nama === nama);
+    if (g && renderer) {
+        const kotak = new THREE.Box3().setFromObject(g);
+        const ukuran = kotak.getSize(new THREE.Vector3());
+        arahkanKamera(kotak.getCenter(new THREE.Vector3()), jarakUntuk(ukuran.x + 0.3, ukuran.z + 0.3), 700);
+    }
+    setTimeout(() => { location.href = `${location.pathname.replace(/\/$/, '')}/${slug(nama)}`; }, g && renderer ? 750 : 0);
 }
 
 async function buka(nama) {
@@ -335,14 +357,17 @@ async function buka(nama) {
     scene.add(grupKab);
     warnai();
 
-    const kotak = new THREE.Box3().setFromObject(grupKab);
+    const sorot = modeKab && grupKab.children.find((g) => g.userData.nama === modeKab);
+    const kotak = new THREE.Box3().setFromObject(sorot || grupKab);
     const ukuran = kotak.getSize(new THREE.Vector3());
     const pusat = kotak.getCenter(new THREE.Vector3());
 
     // Penanda gudang di ibu kota provinsi, beserta tokoh daerahnya.
-    const ibu = kab.find((k) => k.nama === data.provinsi[nama].ibu_kota);
+    // Di halaman kab/kota tokoh berdiri di kab/kota itu; penanda gudang hanya bila kab/kota itu ibu kota.
+    const ibuKota = kab.find((k) => k.nama === data.provinsi[nama].ibu_kota);
+    const ibu = modeKab ? kab.find((k) => k.nama === modeKab) : ibuKota;
     if (ibu) {
-        const skala = Math.max(ukuran.x, ukuran.z) / 12;
+        const skala = Math.max(ukuran.x, ukuran.z) / (modeKab ? 5 : 12);
         const pin = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 16), new THREE.MeshLambertMaterial({ color: '#c47c00' }));
         pin.rotation.x = Math.PI;
         pin.scale.setScalar(skala);
@@ -352,12 +377,13 @@ async function buka(nama) {
         tokoh.userData = {};
         tokoh.scale.multiplyScalar(skala);
         tokoh.position.set(px(ibu.pusat[0]) + 0.45 * skala, 0.55, -py(ibu.pusat[1]));
-        grupKab.add(pin, tokoh);
+        grupKab.add(tokoh);
+        if (ibu === ibuKota) grupKab.add(pin);
     }
     // Provinsi terangkat dari peta.
     gerak(modeProvinsi ? 1 : 900, (p) => { if (grupKab) grupKab.position.y = p * 0.8; });
     // Di halaman provinsi kamera langsung di posisi dekat (animasi sudah terjadi di peta Indonesia).
-    arahkanKamera(pusat.setY(0.8), jarakUntuk(ukuran.x + 1, ukuran.z + 1), modeProvinsi ? 1 : 800);
+    arahkanKamera(pusat.setY(modeKab ? 1.3 : 0.8), jarakUntuk(ukuran.x + (modeKab ? 0.4 : 1), ukuran.z + (modeKab ? 0.4 : 1)), modeProvinsi ? 1 : 800, Boolean(modeKab));
 }
 
 /* ---------- Cadangan 2D (tanpa WebGL) ---------- */
@@ -375,6 +401,7 @@ function gambar2D() {
         p.addEventListener('mousemove', (e) => tampilTip(e, pilihan ? tipKab(p.dataset.nama) : tipProvinsi(p.dataset.nama)));
         p.addEventListener('mouseleave', () => { tip.hidden = true; });
         if (!pilihan) p.addEventListener('click', () => keHalamanProvinsi(p.dataset.nama));
+        else p.addEventListener('click', () => keHalamanKab(p.dataset.nama));
     });
 }
 

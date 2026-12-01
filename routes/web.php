@@ -78,6 +78,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/peta', [PetaZakatController::class, 'index'])->name('peta');
         Route::get('/peta/data', [PetaZakatController::class, 'data'])->name('peta.data');
         Route::get('/provinsi/{slug}', [AnalitikProvinsiController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('provinsi');
+        Route::get('/provinsi/{slug}/{kab}', [AnalitikProvinsiController::class, 'kabkota'])->where(['slug' => '[a-z0-9-]+', 'kab' => '[a-z0-9-]+'])->name('kabkota');
     });
 
     // Group Route Muzakki

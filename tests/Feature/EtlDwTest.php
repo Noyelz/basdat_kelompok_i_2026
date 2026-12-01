@@ -77,7 +77,7 @@ class EtlDwTest extends TestCase
             ->assertOk()
             ->assertSee('Zakat maal tersalur')
             ->assertSee('Rp2,50 miliar')
-            ->assertSee('1</b> sudah menerima zakat', false);
+            ->assertSee('1</b> kabupaten/kota sudah menerima zakat', false);
     }
 
     public function test_province_page_shows_regencies_with_rice_and_money_separately(): void
@@ -97,10 +97,30 @@ class EtlDwTest extends TestCase
             ->assertSee('Kota Surabaya menerima beras fitrah terbanyak')
             ->assertSee('7,5 kg')
             ->assertSee('Rp3,0 juta')
-            ->assertSee('punya panti, belum menerima beras')
+            ->assertSee('belum menerima beras')
             ->assertSee('data-provinsi="Jawa Timur"', false);
         $this->actingAs($panitia)->get(route('analitik.provinsi', 'tidak-ada'))->assertNotFound();
         $this->actingAs(User::factory()->create(['role' => 'pemberi']))->get(route('analitik.provinsi', 'jawa-timur'))->assertForbidden();
+    }
+
+    public function test_regency_page_lists_each_orphanage_with_rice_and_money(): void
+    {
+        $this->withoutVite();
+        $this->seedProvinsi();
+        $harapan = $this->buatPanti('Jawa Timur', 'Kota Surabaya', ['nama' => 'Panti Harapan', 'jumlah_mustahik_layak' => 10]);
+        $this->buatPanti('Jawa Timur', 'Kota Surabaya', ['nama' => 'Panti Sepi', 'jumlah_mustahik_layak' => 5]);
+        $this->bayar($harapan, 'mal', '4000000.00', '2026-03-10 05:00:00', 'selesai');
+        $this->artisan('app:etl-dw')->assertSuccessful();
+        $panitia = User::factory()->create(['role' => 'panitia', 'is_active' => true]);
+
+        $this->actingAs($panitia)->get(route('analitik.kabkota', ['jawa-timur', 'kota-surabaya']))
+            ->assertOk()
+            ->assertSeeInOrder(['Panti Harapan', 'Rp4,0 juta', '10 Maret 2026', 'Panti Sepi', 'belum pernah'])
+            ->assertSee('1</b> dari 2 panti sudah menerima zakat', false);
+        $this->actingAs($panitia)->get(route('analitik.kabkota', ['jawa-timur', 'kota-tidak-ada']))->assertNotFound();
+        $this->actingAs($panitia)->get(route('analitik.provinsi', 'jawa-timur'))
+            ->assertSee('kabupaten/kota sudah menerima zakat')
+            ->assertSee('kabupaten/kota belum menerima');
     }
 
     private function bayar(int $panti, string $jenis, string $total, ?string $dibayarUtc, string $salur = 'menunggu_alokasi', array $ubah = []): int

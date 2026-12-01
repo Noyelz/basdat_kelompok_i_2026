@@ -48,3 +48,29 @@ table.tahunan td { padding:10px; border-bottom:1px solid #e4ecdb; font-variant-n
 table.tahunan td.ang, table.tahunan th.ang { text-align:right; }
 
 @media (max-width:1000px) { .ringkas { grid-template-columns:1fr; } .batang { grid-template-columns:120px 1fr; } }
+
+/* Halaman rincian (provinsi, kab/kota) */
+.hal-rinci { background:#f9f8f0; color:#263b20; margin:0; }
+.hal-rinci .atas { background:#325c1c; color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.hal-rinci .atas a { color:#ffc933; font-weight:700; text-decoration:none; }
+.hal-rinci .isi { max-width:1200px; margin:0 auto; padding:16px 20px 40px; }
+.hal-rinci h1 { font-family:Georgia,serif; color:#325c1c; margin:0; font-size:32px; }
+.hal-rinci #panggung { height:min(52vh,460px); min-height:320px; border-radius:14px; background:linear-gradient(#dfeef5,#eef6f0); overflow:hidden; }
+.hal-rinci #panggung canvas { width:100%; height:100%; display:block; touch-action:none; }
+.hal-rinci #remah { display:none; }
+.hal-rinci #legenda { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; margin-top:8px; align-items:center; }
+.hal-rinci #legenda span { display:flex; align-items:center; gap:5px; }
+.hal-rinci #legenda i { width:13px; height:13px; border-radius:3px; display:inline-block; }
+.hal-rinci #legenda i.arsir { background-image:repeating-linear-gradient(45deg,transparent 0 3px,#8f8a78 3px 5px); }
+.hal-rinci #tip { position:fixed; z-index:20; pointer-events:none; background:#263b20; color:#fff; border-radius:10px; padding:8px 10px; font-size:12px; max-width:250px; line-height:1.5; }
+.hal-rinci .redup { color:#5b6b52; font-size:12px; }
+
+/* Halaman kab/kota */
+.panti-hitung { font-size:16px; margin:0 0 4px; }
+.panti-hitung b { font-family:Georgia,serif; font-size:30px; color:#325c1c; }
+table.panti td { vertical-align:middle; }
+table.panti tr.belum td { color:#9a947f; }
+.sel-nilai { display:block; font-variant-numeric:tabular-nums; }
+.sel-batang { display:block; height:5px; background:#eef4e9; border-radius:3px; margin-top:4px; max-width:180px; }
+.sel-batang i { display:block; height:100%; background:#325c1c; border-radius:3px; }
+.sel-batang.maal i { background:#d9a520; }

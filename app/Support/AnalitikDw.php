@@ -139,6 +139,63 @@ class AnalitikDw
         ];
     }
 
+    /**
+     * Analisis satu kabupaten/kota: panti di dalamnya dan zakat yang sudah diterima tiap panti (drill-down terakhir).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function kabkota(string $provinsi, string $kab): ?array
+    {
+        $dw = DB::connection('dw');
+        $lokasi = $dw->table('dim_lokasi')->where('provinsi', $provinsi)->where('kab_kota', $kab)->first();
+        if (! $lokasi) {
+            return null;
+        }
+        $jenis = $dw->table('dim_jenis_zakat')->pluck('jenis_zakat_key', 'kode');
+
+        $terima = $dw->table('fakta_penyaluran')
+            ->where('lokasi_key', $lokasi->lokasi_key)
+            ->groupBy('yayasan_key')
+            ->selectRaw('yayasan_key, COUNT(*) AS transaksi, MIN(waktu_key) AS pertama, MAX(waktu_key) AS terakhir,
+                SUM(CASE WHEN jenis_zakat_key = ? THEN beras_kg ELSE 0 END) AS kg,
+                SUM(CASE WHEN jenis_zakat_key = ? AND is_tersalur = 1 THEN beras_kg ELSE 0 END) AS kg_tersalur,
+                SUM(CASE WHEN jenis_zakat_key = ? THEN nilai_zakat_rp ELSE 0 END) AS rp,
+                SUM(CASE WHEN jenis_zakat_key = ? AND is_tersalur = 1 THEN nilai_zakat_rp ELSE 0 END) AS rp_tersalur',
+                [$jenis['fitrah'], $jenis['fitrah'], $jenis['mal'], $jenis['mal']])
+            ->get()->keyBy('yayasan_key');
+
+        // Panti mitra aktif ditambah panti yang pernah menerima walau kini nonaktif.
+        $panti = $dw->table('dim_yayasan')->where('lokasi_key', $lokasi->lokasi_key)
+            ->where(fn ($q) => $q->where(fn ($q) => $q->where('status_verif', 'verified')->where('is_active', true))->orWhereIn('yayasan_key', $terima->keys()))
+            ->orderBy('nama')->get();
+
+        $tanggal = fn ($kunci) => $kunci ? \Carbon\CarbonImmutable::createFromFormat('Ymd', (string) $kunci)->locale('id')->translatedFormat('j F Y') : null;
+        $daftar = $panti->map(function ($y) use ($terima, $tanggal) {
+            $t = $terima[$y->yayasan_key] ?? null;
+
+            return [
+                'nama' => $y->nama, 'mustahik' => (int) $y->mustahik_layak, 'aktif' => (bool) $y->is_active,
+                'transaksi' => (int) ($t->transaksi ?? 0),
+                'kg' => (float) ($t->kg ?? 0), 'kg_tersalur' => (float) ($t->kg_tersalur ?? 0),
+                'rp' => (float) ($t->rp ?? 0), 'rp_tersalur' => (float) ($t->rp_tersalur ?? 0),
+                'pertama' => $tanggal($t->pertama ?? null), 'terakhir' => $tanggal($t->terakhir ?? null),
+            ];
+        })->sortByDesc(fn ($p) => [$p['transaksi'] > 0, $p['rp'] + $p['kg'] * 15000])->values()->all();
+
+        $jumlah = fn ($k) => array_sum(array_column($daftar, $k));
+
+        return [
+            'provinsi' => $provinsi, 'nama' => $kab, 'ibu_kota' => (bool) $lokasi->is_ibu_kota,
+            'panti' => $daftar,
+            'panti_menerima' => count(array_filter($daftar, fn ($p) => $p['transaksi'] > 0)),
+            'mustahik' => $jumlah('mustahik'),
+            'fitrah' => ['kg' => $jumlah('kg'), 'kg_tersalur' => $jumlah('kg_tersalur')],
+            'maal' => ['rp' => $jumlah('rp'), 'rp_tersalur' => $jumlah('rp_tersalur')],
+            'transaksi' => $jumlah('transaksi'),
+            'etl' => $dw->table('etl_log')->where('status', 'berhasil')->latest('id')->value('selesai_at'),
+        ];
+    }
+
     /** 7265 → "7,3 ton"; di bawah 1 ton tetap kg. */
     public static function beras(float $kg): string
     {

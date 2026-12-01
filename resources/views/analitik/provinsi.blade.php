@@ -52,25 +52,9 @@
     <title>{{ $p['nama'] }} · Analitik Zakat</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}">
     <link rel="stylesheet" href="{{ asset('css/analitik.css') }}">
-    <style>
-        body { background:#f9f8f0; color:#263b20; margin:0; }
-        .atas { background:#325c1c; color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
-        .atas a { color:#ffc933; font-weight:700; text-decoration:none; }
-        .isi { max-width:1200px; margin:0 auto; padding:16px 20px 40px; }
-        h1 { font-family:Georgia,serif; color:#325c1c; margin:0; font-size:32px; }
-        #panggung { height:min(52vh,460px); min-height:320px; border-radius:14px; background:linear-gradient(#dfeef5,#eef6f0); overflow:hidden; }
-        #panggung canvas { width:100%; height:100%; display:block; touch-action:none; }
-        #remah { display:none; }
-        #legenda { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; margin-top:8px; align-items:center; }
-        #legenda span { display:flex; align-items:center; gap:5px; }
-        #legenda i { width:13px; height:13px; border-radius:3px; display:inline-block; }
-        #legenda i.arsir { background-image:repeating-linear-gradient(45deg,transparent 0 3px,#8f8a78 3px 5px); }
-        #tip { position:fixed; z-index:20; pointer-events:none; background:#263b20; color:#fff; border-radius:10px; padding:8px 10px; font-size:12px; max-width:250px; line-height:1.5; }
-        .redup { color:#5b6b52; font-size:12px; }
-    </style>
     @vite('resources/js/peta/main.js')
 </head>
-<body>
+<body class="hal-rinci">
     <header class="atas">
         <strong>Portal Zakat · Analitik</strong>
         <a href="{{ route('home') }}">← Kembali ke dashboard</a>
@@ -131,7 +115,7 @@
                                 <div class="batang-isi {{ $jenis }}" style="width:{{ round($k[$kolom] / $maks * 82, 2) }}%"></div>
                                 <span class="nilai">{{ $fmt[$jenis]($k[$kolom]) }}</span>
                             @else
-                                <span class="kosong">{{ $k['status'] === 'tanpa_panti' ? 'belum ada panti mitra' : ($jenis === 'fitrah' ? 'punya panti, belum menerima beras' : 'punya panti, belum menerima maal') }}</span>
+                                <span class="kosong">{{ ($jenis === 'fitrah' ? 'belum menerima beras' : 'belum menerima maal') }}</span>
                             @endif
                         </div>
                     @endforeach
