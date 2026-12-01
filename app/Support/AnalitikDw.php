@@ -40,6 +40,105 @@ class AnalitikDw
         ];
     }
 
+    /**
+     * Analisis satu provinsi (drill-down nasional → provinsi → kab/kota).
+     *
+     * @return array<string, mixed>|null null bila provinsi tidak dikenal
+     */
+    public static function provinsi(string $nama): ?array
+    {
+        $dw = DB::connection('dw');
+        $lokasi = $dw->table('dim_lokasi')->where('provinsi', $nama);
+        $daftar = (clone $lokasi)->orderBy('kab_kota')->get(['lokasi_key', 'kab_kota', 'is_ibu_kota']);
+        if ($daftar->isEmpty()) {
+            return null;
+        }
+        $kunci = $daftar->pluck('lokasi_key');
+        $jenis = $dw->table('dim_jenis_zakat')->pluck('kode', 'jenis_zakat_key');
+
+        // Per kab/kota: panti mitra (dim_yayasan) dan zakat yang diterima (fakta_penyaluran), fitrah dan maal terpisah.
+        $panti = $dw->table('dim_yayasan')->where('status_verif', 'verified')->where('is_active', true)->whereIn('lokasi_key', $kunci)
+            ->groupBy('lokasi_key')->selectRaw('lokasi_key, COUNT(*) AS panti, SUM(mustahik_layak) AS mustahik')->get()->keyBy('lokasi_key');
+        $terima = $dw->table('fakta_penyaluran')->whereIn('lokasi_key', $kunci)
+            ->groupBy('lokasi_key', 'jenis_zakat_key')
+            ->selectRaw('lokasi_key, jenis_zakat_key, SUM(nilai_zakat_rp) AS rp, SUM(beras_kg) AS kg, COUNT(DISTINCT yayasan_key) AS panti_menerima')
+            ->get();
+        $kab = [];
+        foreach ($daftar as $l) {
+            $kab[$l->lokasi_key] = ['nama' => $l->kab_kota, 'ibu_kota' => (bool) $l->is_ibu_kota, 'panti' => (int) ($panti[$l->lokasi_key]->panti ?? 0),
+                'mustahik' => (int) ($panti[$l->lokasi_key]->mustahik ?? 0), 'fitrah_kg' => 0.0, 'maal_rp' => 0.0];
+        }
+        foreach ($terima as $t) {
+            if ($jenis[$t->jenis_zakat_key] === 'fitrah') {
+                $kab[$t->lokasi_key]['fitrah_kg'] += (float) $t->kg;
+            } else {
+                $kab[$t->lokasi_key]['maal_rp'] += (float) $t->rp;
+            }
+        }
+        foreach ($kab as &$k) {
+            $k['status'] = $k['fitrah_kg'] > 0 || $k['maal_rp'] > 0 ? 'menerima' : ($k['panti'] > 0 ? 'belum' : 'tanpa_panti');
+        }
+        unset($k);
+
+        // Total provinsi.
+        $total = $dw->table('fakta_penyaluran')->whereIn('lokasi_key', $kunci)
+            ->groupBy('jenis_zakat_key')
+            ->selectRaw('jenis_zakat_key, COUNT(*) AS transaksi, SUM(nilai_zakat_rp) AS rp, SUM(beras_kg) AS kg,
+                SUM(CASE WHEN is_tersalur = 1 THEN nilai_zakat_rp ELSE 0 END) AS rp_tersalur,
+                SUM(CASE WHEN is_tersalur = 1 THEN beras_kg ELSE 0 END) AS kg_tersalur')
+            ->get()->keyBy(fn ($b) => $jenis[$b->jenis_zakat_key]);
+
+        // Per bulan dan per tahun (roll-up waktu).
+        $bulanan = $dw->table('fakta_penyaluran')
+            ->join('dim_waktu', 'dim_waktu.waktu_key', '=', 'fakta_penyaluran.waktu_key')
+            ->whereIn('lokasi_key', $kunci)
+            ->groupBy('dim_waktu.tahun', 'dim_waktu.bulan', 'jenis_zakat_key')
+            ->selectRaw('dim_waktu.tahun, dim_waktu.bulan, jenis_zakat_key, SUM(nilai_zakat_rp) AS rp, SUM(beras_kg) AS kg')
+            ->get();
+        $tahunan = $dw->table('fakta_penyaluran')
+            ->join('dim_waktu', 'dim_waktu.waktu_key', '=', 'fakta_penyaluran.waktu_key')
+            ->whereIn('lokasi_key', $kunci)
+            ->groupBy('dim_waktu.tahun')
+            ->selectRaw("dim_waktu.tahun, COUNT(DISTINCT yayasan_key) AS panti, COUNT(DISTINCT lokasi_key) AS kab,
+                SUM(CASE WHEN jenis_zakat_key = ? THEN beras_kg ELSE 0 END) AS kg,
+                SUM(CASE WHEN jenis_zakat_key = ? THEN nilai_zakat_rp ELSE 0 END) AS rp", [$jenis->search('fitrah'), $jenis->search('mal')])
+            ->orderBy('dim_waktu.tahun')
+            ->get();
+
+        $seri = [];
+        $akhir = now('Asia/Jakarta');
+        for ($b = \Carbon\CarbonImmutable::create(2024, 1, 1, 0, 0, 0, 'Asia/Jakarta'); $b->lessThanOrEqualTo($akhir); $b = $b->addMonth()) {
+            $seri[$b->format('Y-m')] = ['tahun' => $b->year, 'bulan' => $b->month, 'kg' => 0.0, 'rp' => 0.0];
+        }
+        foreach ($bulanan as $m) {
+            $k = sprintf('%04d-%02d', $m->tahun, $m->bulan);
+            if (! isset($seri[$k])) {
+                continue;
+            }
+            if ($jenis[$m->jenis_zakat_key] === 'fitrah') {
+                $seri[$k]['kg'] += (float) $m->kg;
+            } else {
+                $seri[$k]['rp'] += (float) $m->rp;
+            }
+        }
+
+        $info = collect(require database_path('data/provinsi.php'))->firstWhere('provinsi', $nama);
+
+        return [
+            'nama' => $nama,
+            'ibu_kota' => $info['ibu_kota'] ?? null,
+            'kelompok' => $info['kelompok'] ?? null,
+            'cakupan' => self::cakupan($lokasi),
+            'kab' => array_values($kab),
+            'fitrah' => ['kg' => (float) ($total['fitrah']->kg ?? 0), 'kg_tersalur' => (float) ($total['fitrah']->kg_tersalur ?? 0), 'transaksi' => (int) ($total['fitrah']->transaksi ?? 0)],
+            'maal' => ['rp' => (float) ($total['mal']->rp ?? 0), 'rp_tersalur' => (float) ($total['mal']->rp_tersalur ?? 0), 'transaksi' => (int) ($total['mal']->transaksi ?? 0)],
+            'bulanan' => array_values($seri),
+            'tahunan' => $tahunan->map(fn ($t) => ['tahun' => (int) $t->tahun, 'kg' => (float) $t->kg, 'rp' => (float) $t->rp, 'panti' => (int) $t->panti, 'kab' => (int) $t->kab])->all(),
+            'panti_total' => array_sum(array_column($kab, 'panti')),
+            'etl' => $dw->table('etl_log')->where('status', 'berhasil')->latest('id')->value('selesai_at'),
+        ];
+    }
+
     /** 7265 → "7,3 ton"; di bawah 1 ton tetap kg. */
     public static function beras(float $kg): string
     {

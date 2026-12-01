@@ -17,6 +17,7 @@ use App\Http\Controllers\PanitiaController;
 use App\Http\Controllers\PantiVerificationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PermintaanPantiController;
+use App\Http\Controllers\AnalitikProvinsiController;
 use App\Http\Controllers\PetaZakatController;
 use App\Http\Controllers\SimulationPaymentController;
 use App\Http\Controllers\YayasanController;
@@ -76,6 +77,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('analitik')->name('analitik.')->middleware('role:panitia,admin')->group(function () {
         Route::get('/peta', [PetaZakatController::class, 'index'])->name('peta');
         Route::get('/peta/data', [PetaZakatController::class, 'data'])->name('peta.data');
+        Route::get('/provinsi/{slug}', [AnalitikProvinsiController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('provinsi');
     });
 
     // Group Route Muzakki

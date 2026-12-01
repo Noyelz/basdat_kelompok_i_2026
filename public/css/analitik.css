@@ -1,0 +1,50 @@
+/* Halaman analitik (peta Indonesia dan analisis provinsi). Mengikuti palet website: hijau #325c1c, emas #ffc933, krem #f9f8f0. */
+.ringkas { display:grid; grid-template-columns:auto 1fr 1fr; gap:28px; align-items:center; padding:18px 4px 22px; border-bottom:1px solid #d9e4cf; margin-bottom:16px; }
+.ringkas h1 { margin:0; }
+.ringkas .sub { color:#5b6b52; font-size:13px; margin:2px 0 14px; }
+.lingkaran { display:flex; align-items:center; gap:18px; }
+.lingkaran-angka { font:800 9px 'Plus Jakarta Sans',sans-serif; fill:#263b20; }
+.lingkaran-label { font:600 3.2px 'Plus Jakarta Sans',sans-serif; fill:#5b6b52; }
+.lingkaran-ket { list-style:none; margin:0; padding:0; font-size:14px; line-height:1.9; }
+.lingkaran-ket i { display:inline-block; width:11px; height:11px; border-radius:2px; margin-right:8px; vertical-align:-1px; }
+.lingkaran-ket .redup { font-size:12px; }
+.angka { border-left:3px solid #325c1c; padding-left:16px; }
+.angka.maal { border-color:#ffc933; }
+.angka small { display:block; color:#5b6b52; font-size:12px; text-transform:uppercase; letter-spacing:.06em; font-weight:700; }
+.angka strong { display:block; font-family:Georgia,serif; font-size:34px; color:#263b20; line-height:1.15; margin:4px 0; }
+.angka span { font-size:13px; color:#5b6b52; }
+
+/* Analisis provinsi */
+.remah-atas { font-size:14px; margin:4px 0 10px; color:#5b6b52; }
+.remah-atas a { color:#325c1c; font-weight:700; text-decoration:none; }
+.bagian { padding:22px 0; border-bottom:1px solid #d9e4cf; }
+.bagian:last-child { border-bottom:0; }
+.bagian-kepala { display:flex; justify-content:space-between; align-items:end; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+.bagian h2 { font-family:Georgia,serif; color:#263b20; font-size:21px; margin:0; font-weight:700; }
+.bagian .sub { color:#5b6b52; font-size:13px; margin:3px 0 0; }
+.saklar { display:inline-flex; border:1px solid #c9dcbc; border-radius:999px; padding:3px; background:#fff; }
+.saklar button { border:0; background:none; padding:6px 14px; border-radius:999px; font:700 13px 'Plus Jakarta Sans',sans-serif; color:#5b6b52; cursor:pointer; }
+.saklar button[aria-pressed="true"] { background:#325c1c; color:#fff; }
+[data-tampil="fitrah"] .hanya-maal, [data-tampil="maal"] .hanya-fitrah { display:none; }
+
+.batang { display:grid; grid-template-columns:minmax(150px,220px) 1fr; gap:4px 14px; font-size:13px; align-items:center; }
+.batang .nama { text-align:right; color:#263b20; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.batang .nama b { font-size:10px; color:#8a6d12; background:#fff3cf; border-radius:4px; padding:1px 4px; margin-left:4px; }
+.batang .jalur { display:flex; align-items:center; gap:8px; min-height:20px; }
+.batang .batang-isi { height:14px; border-radius:0 3px 3px 0; background:#325c1c; min-width:2px; }
+.batang .batang-isi.maal { background:#d9a520; }
+.batang .nilai { font-variant-numeric:tabular-nums; color:#263b20; white-space:nowrap; }
+.batang .kosong { color:#9a947f; font-style:italic; }
+
+.garis svg { width:100%; height:auto; display:block; }
+.garis .sumbu { font:11px 'Plus Jakarta Sans',sans-serif; fill:#5b6b52; }
+.garis .ramadan { fill:#fff3cf; }
+.garis .ket { font-size:12px; color:#5b6b52; margin-top:6px; }
+.garis .ket i { display:inline-block; width:12px; height:12px; background:#fff3cf; border:1px solid #f0dc9c; vertical-align:-2px; margin-right:5px; }
+
+table.tahunan { width:100%; border-collapse:collapse; font-size:14px; }
+table.tahunan th { text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:#5b6b52; border-bottom:2px solid #325c1c; padding:8px 10px; }
+table.tahunan td { padding:10px; border-bottom:1px solid #e4ecdb; font-variant-numeric:tabular-nums; }
+table.tahunan td.ang, table.tahunan th.ang { text-align:right; }
+
+@media (max-width:1000px) { .ringkas { grid-template-columns:1fr; } .batang { grid-template-columns:120px 1fr; } }

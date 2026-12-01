@@ -80,6 +80,29 @@ class EtlDwTest extends TestCase
             ->assertSee('1</b> sudah menerima zakat', false);
     }
 
+    public function test_province_page_shows_regencies_with_rice_and_money_separately(): void
+    {
+        $this->withoutVite();
+        $this->seedProvinsi();
+        $surabaya = $this->buatPanti('Jawa Timur', 'Kota Surabaya', ['jumlah_mustahik_layak' => 10]);
+        $this->buatPanti('Jawa Timur', 'Kab. Gresik', ['jumlah_mustahik_layak' => 10]);
+        $this->bayar($surabaya, 'mal', '3000000.00', '2026-03-10 05:00:00', 'selesai');
+        $fitrah = $this->bayar($surabaya, 'fitrah', '60000.00', '2026-03-12 05:00:00', 'selesai', ['biaya_admin_snapshot' => '1000.00', 'ongkir_snapshot' => '9000.00']);
+        DB::table('transaksi_fitrah')->insert(['transaksi_id' => $fitrah, 'katalog_beras_id' => $this->buatKatalog(), 'nama_beras_snapshot' => 'Medium', 'harga_per_kg_snapshot' => 13000, 'jumlah_jiwa' => 3, 'total_beras_kg' => '7.50', 'total_biaya_fitrah' => 50000]);
+        $this->artisan('app:etl-dw')->assertSuccessful();
+        $panitia = User::factory()->create(['role' => 'panitia', 'is_active' => true]);
+
+        $this->actingAs($panitia)->get(route('analitik.provinsi', 'jawa-timur'))
+            ->assertOk()
+            ->assertSee('Kota Surabaya menerima beras fitrah terbanyak')
+            ->assertSee('7,5 kg')
+            ->assertSee('Rp3,0 juta')
+            ->assertSee('punya panti, belum menerima beras')
+            ->assertSee('data-provinsi="Jawa Timur"', false);
+        $this->actingAs($panitia)->get(route('analitik.provinsi', 'tidak-ada'))->assertNotFound();
+        $this->actingAs(User::factory()->create(['role' => 'pemberi']))->get(route('analitik.provinsi', 'jawa-timur'))->assertForbidden();
+    }
+
     private function bayar(int $panti, string $jenis, string $total, ?string $dibayarUtc, string $salur = 'menunggu_alokasi', array $ubah = []): int
     {
         return DB::table('transaksi_zakat')->insertGetId([

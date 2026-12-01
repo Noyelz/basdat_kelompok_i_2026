@@ -24,12 +24,17 @@ const GESER = {
     'Jawa Tengah': [0, 0.7], 'Jawa Timur': [0.5, 0.2], 'Kepulauan Riau': [0.6, 0.4], 'Gorontalo': [0, 0.8], 'Sulawesi Barat': [-0.8, 0],
 };
 
+// Mode provinsi: halaman analisis satu provinsi membuka peta langsung di provinsi itu.
+const modeProvinsi = akar.dataset.provinsi || null;
+const statusKab = modeProvinsi ? JSON.parse(akar.dataset.status || '{}') : null;
+const STATUS = { menerima: ['#325c1c', 'Sudah menerima zakat'], belum: ['#e3a82b', 'Punya panti, belum menerima'], tanpa_panti: ['#d7d3c4', 'Belum ada panti mitra'] };
+
 let geoNasional = [];
 let data = { provinsi: {}, kabkota: {} };
 let pilihan = null; // nama provinsi yang sedang dibuka
 const cacheKab = {};
 
-const dasar = () => $('f-warna').value; // 'uang' | 'beras'
+const dasar = () => $('f-warna')?.value || 'uang'; // 'uang' | 'beras'
 const nilaiProvinsi = (nama) => data.provinsi[nama]?.[dasar()] || 0;
 const terbesar = () => Math.max(0, ...Object.keys(data.provinsi).map(nilaiProvinsi));
 const wilayah = (prov, kab) => data.kabkota[prov]?.[kab] || { panti: 0, mustahik: 0, uang: 0, uang_tersalur: 0, beras: 0, beras_tersalur: 0, kategori_uang: 'tanpa_panti', kategori_beras: 'tanpa_panti', indeks_uang: 0, indeks_beras: 0 };
@@ -81,16 +86,24 @@ function tulisPanel(namaKab = []) {
 
 function tulisLegenda() {
     const kotak = (warna, teks, kelas = '') => `<span><i class="${kelas}" style="background-color:${warna}"></i>${teks}</span>`;
+    if (modeProvinsi) {
+        $('legenda').innerHTML = Object.entries(STATUS).map(([k, [w, t]]) => kotak(w, t, k === 'tanpa_panti' ? 'arsir' : '')).join('') + '<small>Arahkan kursor ke kabupaten/kota untuk melihat rinciannya.</small>';
+        return;
+    }
     $('legenda').innerHTML = pilihan
         ? Object.entries(KATEGORI).map(([k, [w, t]]) => kotak(w, t, k === 'tanpa_panti' ? 'arsir' : '')).join('') + '<small>Indeks = penerimaan per penerima dibanding rata-rata provinsi.</small>'
         : SKALA_NASIONAL.map(([, w, t]) => kotak(w, t)).join('') + kotak(KOSONG, 'Belum menerima') + '<small>Warna menurut jumlah yang diterima provinsi.</small>';
     $('remah').innerHTML = pilihan ? `<button type="button" id="kembali">← Indonesia</button> › <b>${aman(pilihan)}</b>` : '<b>Indonesia</b> · klik provinsi atau tokohnya';
-    $('kembali')?.addEventListener('click', () => buka(null));
+    $('kembali')?.addEventListener('click', () => (modeProvinsi ? (location.href = akar.dataset.peta) : buka(null)));
 }
 
 const tipProvinsi = (nama) => `<b>${aman(nama)}</b><br><small>${aman(BAJU[nama]?.[0] || '')}</small><br>${data.provinsi[nama] ? ringkas(data.provinsi[nama]) : ''}`;
 function tipKab(nama) {
     const w = wilayah(pilihan, nama);
+    if (statusKab) {
+        const s = statusKab[nama] || 'tanpa_panti';
+        return `<b>${aman(nama)}</b><br>${STATUS[s][1]}<br>Beras fitrah ${berat(w.beras)}<br><small>${angka(w.panti)} panti · ${angka(w.mustahik)} penerima</small>`;
+    }
     const kategori = KATEGORI[w[`kategori_${dasar()}`]][1];
     return `<b>${aman(nama)}</b><br>${kategori}${w[`indeks_${dasar()}`] ? ` · indeks ${w[`indeks_${dasar()}`]}` : ''}<br>${ringkas(w)}<br><small>${angka(w.panti)} panti · ${angka(w.mustahik)} penerima</small>`;
 }
@@ -243,7 +256,7 @@ function mulai3D() {
         // Geser peta tidak dianggap klik.
         if (!tekan || Math.hypot(e.clientX - tekan[0], e.clientY - tekan[1]) > 5) return;
         const h = kena(e);
-        if (h?.jenis === 'provinsi') buka(h.nama);
+        if (h?.jenis === 'provinsi') keHalamanProvinsi(h.nama);
     });
 
     const ukur = () => {
@@ -276,13 +289,27 @@ function warnai() {
     }
     grupKab?.children.forEach((g) => {
         if (!g.userData.nama) return;
-        const kategori = wilayah(pilihan, g.userData.nama)[`kategori_${dasar()}`];
         const m = g.userData.atas;
+        if (statusKab) {
+            const s = statusKab[g.userData.nama] || 'tanpa_panti';
+            m.map = s === 'tanpa_panti' ? teksturArsir : null;
+            m.color.set(s === 'tanpa_panti' ? '#ffffff' : STATUS[s][0]);
+            m.needsUpdate = true;
+            return;
+        }
+        const kategori = wilayah(pilihan, g.userData.nama)[`kategori_${dasar()}`];
         m.map = kategori === 'tanpa_panti' ? teksturArsir : null;
         m.color.set(kategori === 'tanpa_panti' ? '#ffffff' : KATEGORI[kategori][0]);
         m.needsUpdate = true;
     });
     gambar();
+}
+
+// Klik provinsi di peta Indonesia: kamera mendekat dan provinsi terangkat, lalu pindah ke halaman analisisnya.
+async function keHalamanProvinsi(nama) {
+    if (modeProvinsi || !akar.dataset.halaman) return buka(nama);
+    await buka(nama);
+    setTimeout(() => { location.href = `${akar.dataset.halaman}/${slug(nama)}`; }, renderer ? 950 : 0);
 }
 
 async function buka(nama) {
@@ -328,8 +355,9 @@ async function buka(nama) {
         grupKab.add(pin, tokoh);
     }
     // Provinsi terangkat dari peta.
-    gerak(900, (p) => { if (grupKab) grupKab.position.y = p * 0.8; });
-    arahkanKamera(pusat.setY(0.8), jarakUntuk(ukuran.x + 1, ukuran.z + 1));
+    gerak(modeProvinsi ? 1 : 900, (p) => { if (grupKab) grupKab.position.y = p * 0.8; });
+    // Di halaman provinsi kamera langsung di posisi dekat (animasi sudah terjadi di peta Indonesia).
+    arahkanKamera(pusat.setY(0.8), jarakUntuk(ukuran.x + 1, ukuran.z + 1), modeProvinsi ? 1 : 800);
 }
 
 /* ---------- Cadangan 2D (tanpa WebGL) ---------- */
@@ -346,12 +374,13 @@ function gambar2D() {
     panggung.querySelectorAll('path').forEach((p) => {
         p.addEventListener('mousemove', (e) => tampilTip(e, pilihan ? tipKab(p.dataset.nama) : tipProvinsi(p.dataset.nama)));
         p.addEventListener('mouseleave', () => { tip.hidden = true; });
-        if (!pilihan) p.addEventListener('click', () => buka(p.dataset.nama));
+        if (!pilihan) p.addEventListener('click', () => keHalamanProvinsi(p.dataset.nama));
     });
 }
 
 /* ---------- Filter waktu (drill-down) ---------- */
 function aturFilter() {
+    if (!$('f-tahun')) return;
     const tahun = $('f-tahun').value;
     const kuartal = $('f-kuartal');
     const bulan = $('f-bulan');
@@ -370,7 +399,7 @@ async function muat() {
     aturFilter();
     const q = new URLSearchParams();
     for (const nama of ['tahun', 'kuartal', 'bulan', 'hari', 'jenis']) {
-        const v = $(`f-${nama}`).value;
+        const v = $(`f-${nama}`)?.value;
         if (v) q.set(nama, v);
     }
     data = await ambil(`${akar.dataset.url}?${q}`);
@@ -384,6 +413,7 @@ async function muat() {
         geoNasional = await ambil(`${akar.dataset.geo}/provinsi.json`);
         if (renderer) mulai3D();
         await muat();
+        if (modeProvinsi) await buka(modeProvinsi);
         for (const el of akar.querySelectorAll('select')) el.addEventListener('change', () => muat().catch(galat));
     } catch (e) {
         galat(e);

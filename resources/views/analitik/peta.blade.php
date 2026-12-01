@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Peta Persebaran Zakat · Portal Zakat</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/analitik.css') }}">
     <style>
         body { background:#f9f8f0; color:#263b20; margin:0; }
         .atas { background:#325c1c; color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
@@ -37,21 +38,6 @@
         .bar { height:8px; background:#fff; border-radius:99px; overflow:hidden; margin-top:6px; }
         .bar i { display:block; height:100%; background:#325c1c; }
         #tip { position:fixed; z-index:20; pointer-events:none; background:#263b20; color:#fff; border-radius:10px; padding:8px 10px; font-size:12px; max-width:250px; line-height:1.5; }
-        .ringkas { display:grid; grid-template-columns:auto 1fr 1fr; gap:28px; align-items:center; padding:18px 4px 22px; border-bottom:1px solid #d9e4cf; margin-bottom:16px; }
-        .ringkas h1 { margin:0; }
-        .ringkas .sub { color:#5b6b52; font-size:13px; margin:2px 0 14px; }
-        .lingkaran { display:flex; align-items:center; gap:18px; }
-        .lingkaran-angka { font:800 9px 'Plus Jakarta Sans',sans-serif; fill:#263b20; }
-        .lingkaran-label { font:600 3.2px 'Plus Jakarta Sans',sans-serif; fill:#5b6b52; }
-        .lingkaran-ket { list-style:none; margin:0; padding:0; font-size:14px; line-height:1.9; }
-        .lingkaran-ket i { display:inline-block; width:11px; height:11px; border-radius:2px; margin-right:8px; vertical-align:-1px; }
-        .lingkaran-ket .redup { font-size:12px; }
-        .angka { border-left:3px solid #325c1c; padding-left:16px; }
-        .angka.maal { border-color:#ffc933; }
-        .angka small { display:block; color:#5b6b52; font-size:12px; text-transform:uppercase; letter-spacing:.06em; font-weight:700; }
-        .angka strong { display:block; font-family:Georgia,serif; font-size:34px; color:#263b20; line-height:1.15; margin:4px 0; }
-        .angka span { font-size:13px; color:#5b6b52; }
-        @media (max-width:1000px) { .ringkas { grid-template-columns:1fr; } }
     </style>
     @vite('resources/js/peta/main.js')
 </head>
@@ -60,7 +46,7 @@
         <strong>Portal Zakat · Analitik</strong>
         <a href="{{ route('home') }}">← Kembali ke dashboard</a>
     </header>
-    <div class="isi" id="peta-zakat" data-url="{{ route('analitik.peta.data') }}" data-geo="{{ asset('geo') }}">
+    <div class="isi" id="peta-zakat" data-url="{{ route('analitik.peta.data') }}" data-geo="{{ asset('geo') }}" data-halaman="{{ url('/analitik/provinsi') }}">
         @if ($ringkasan)
             <section class="ringkas">
                 <div>
