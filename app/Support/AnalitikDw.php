@@ -232,7 +232,9 @@ class AnalitikDw
     {
         $dw = DB::connection('dw');
         $kunci = (clone $lokasi)->pluck('lokasi_key');
-        $menerima = OlapDw::waktu($dw->table('fakta_penyaluran as f'), $f)->whereIn('f.lokasi_key', $kunci)->distinct()->pluck('f.lokasi_key');
+        $menerima = OlapDw::waktu($dw->table('fakta_penyaluran as f'), $f)->whereIn('f.lokasi_key', $kunci)
+            ->when($f['jenis'] ?? null, fn ($q, $kode) => $q->where('f.jenis_zakat_key', $dw->table('dim_jenis_zakat')->where('kode', $kode)->value('jenis_zakat_key') ?? 0))
+            ->distinct()->pluck('f.lokasi_key');
         $berpanti = $dw->table('dim_yayasan')->where('status_verif', 'verified')->where('is_active', true)->whereIn('lokasi_key', $kunci)->distinct()->pluck('lokasi_key');
         $menerimaSet = $menerima->flip();
         $belum = $berpanti->reject(fn ($k) => isset($menerimaSet[$k]))->count();

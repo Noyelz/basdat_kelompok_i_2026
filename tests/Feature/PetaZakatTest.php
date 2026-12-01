@@ -16,13 +16,18 @@ class PetaZakatTest extends TestCase
     use BuatDataGudang;
     use LazilyRefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Artisan::call('migrate', ['--database' => 'dw', '--path' => 'database/migrations/dw', '--force' => true]);
+    }
+
     #[TestWith(['panitia'])]
     #[TestWith(['admin'])]
     public function test_panitia_and_admin_can_open_the_map(string $role): void
     {
         $this->withoutVite();
         $this->seedProvinsi();
-        Artisan::call('migrate', ['--database' => 'dw', '--path' => 'database/migrations/dw', '--force' => true]);
 
         $this->actingAs($this->akun($role))->get(route('analitik.index', ['tab' => 'pemerataan']))->assertOk()->assertSee('id="peta-zakat"', false);
         $this->actingAs($this->akun($role))->get(route('analitik.peta'))->assertRedirect(route('analitik.index', ['tab' => 'pemerataan']));
@@ -48,6 +53,7 @@ class PetaZakatTest extends TestCase
         DB::table('transaksi_fitrah')->insert(['transaksi_id' => $fitrah, 'katalog_beras_id' => $this->buatKatalog(), 'nama_beras_snapshot' => 'Medium', 'harga_per_kg_snapshot' => 13000, 'jumlah_jiwa' => 1, 'total_beras_kg' => '2.50', 'total_biaya_fitrah' => 50000]);
         $this->bayar($surabaya, 'mal', '5000000.00', '2026-03-13 05:00:00', 'menunggu_alokasi', ['status_pembayaran' => 'cancelled']);
 
+        $this->artisan('app:etl-dw')->assertSuccessful();
         $data = $this->actingAs($this->akun('panitia'))->getJson(route('analitik.peta.data'))->assertOk()->json();
 
         $jatim = $data['provinsi']['Jawa Timur'];
@@ -78,6 +84,7 @@ class PetaZakatTest extends TestCase
         $this->bayar($panti, 'mal', '100.00', '2026-03-31 18:00:00'); // 1 April 01.00 WIB
         $this->bayar($panti, 'mal', '200.00', '2026-02-10 05:00:00');
         $this->bayar($panti, 'mal', '400.00', '2025-04-10 05:00:00');
+        $this->artisan('app:etl-dw')->assertSuccessful();
         $panitia = $this->akun('panitia');
         $uang = fn (array $q) => (float) ($this->actingAs($panitia)->getJson(route('analitik.peta.data', $q))->json('provinsi.Bali.uang') ?? 0);
 

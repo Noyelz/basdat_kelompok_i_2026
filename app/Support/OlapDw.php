@@ -33,7 +33,7 @@ class OlapDw
     public static function waktu(Builder $q, array $f, string $kolom = 'f.waktu_key'): Builder
     {
         $q->join('dim_waktu as w', 'w.waktu_key', '=', $kolom);
-        foreach (['tahun', 'kuartal', 'bulan'] as $k) {
+        foreach (['tahun', 'kuartal', 'bulan', 'hari'] as $k) {
             if (! empty($f[$k])) {
                 $q->where("w.$k", (int) $f[$k]);
             }
