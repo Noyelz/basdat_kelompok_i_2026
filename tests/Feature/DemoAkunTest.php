@@ -53,6 +53,21 @@ class DemoAkunTest extends TestCase
         $this->assertSame(38 + 8 + count(DaftarAkunDemo::pantiPelengkap(0.05)), DB::table('yayasan')->count());
     }
 
+    public function test_orphanage_names_are_unique_without_numbers_and_old_names_get_renamed(): void
+    {
+        $nama = array_column([...DaftarAkunDemo::pantiTambahan(), ...DaftarAkunDemo::pantiPelengkap()], 'nama');
+        $this->assertSame(count($nama), count(array_unique($nama)));
+        $this->assertSame([], preg_grep('/\d/', $nama));
+
+        config(['demo.skala' => 0.05]);
+        $this->seedProvinsi();
+        $this->seed(DemoAkunSeeder::class);
+        DB::table('yayasan')->where('email', 'panti.0039@demo.test')->update(['nama' => 'Panti Asuhan Amanah Lama 39']);
+        $this->seed(DemoAkunSeeder::class);
+
+        $this->assertSame(DaftarAkunDemo::pantiTambahan(0.05)[0]['nama'], DB::table('yayasan')->where('email', 'panti.0039@demo.test')->value('nama'));
+    }
+
     public function test_most_regencies_with_orphanages_have_five_or_six(): void
     {
         $per = collect(require database_path('data/provinsi.php'))->map(fn ($d) => $d['provinsi'].'|'.$d['ibu_kota'])

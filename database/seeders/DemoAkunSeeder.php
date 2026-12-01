@@ -55,6 +55,9 @@ class DemoAkunSeeder extends Seeder
             $bank = DB::table('bank')->where('kode', 'BSI')->first();
             foreach ([...DaftarAkunDemo::pantiTambahan($skala), ...DaftarAkunDemo::pantiPelengkap($skala)] as $p) {
                 if (isset($ada[$p['email']])) {
+                    // Panti demo lama: samakan namanya dengan daftar terbaru (tanpa nomor).
+                    DB::table('yayasan')->where('email', $p['email'])->where('nama', '!=', $p['nama'])
+                        ->update(['nama' => $p['nama'], 'atas_nama_rek' => $p['nama'], 'updated_at' => $now]);
                     continue;
                 }
                 $pj = DB::table('user')->insertGetId($akun(['nama' => $p['pj'], 'email' => $p['email'], 'provinsi' => $p['provinsi'], 'kota' => $p['kota']], 'pj'));

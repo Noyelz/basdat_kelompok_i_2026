@@ -42,16 +42,23 @@ class DaftarAkunDemo
     {
         $jumlah = (int) round((self::JUMLAH_PANTI - 38) * $skala);
         $wilayah = require database_path('data/wilayah.php');
+        // Urutan panti di tiap kab/kota; panti ibu kota (DemoPantiSeeder) sudah menempati urutan pertama.
+        $urutan = [];
+        foreach (require database_path('data/provinsi.php') as $data) {
+            $urutan[$data['provinsi'].'|'.$data['ibu_kota']] = 1;
+        }
         $hasil = [];
         foreach (self::urutanProvinsi($jumlah) as $i => [$provinsi, $ke]) {
             // Hanya sepertiga pertama daftar kabupaten/kota yang mendapat panti, agar ada wilayah tanpa mitra.
             $kota = $wilayah[$provinsi][$ke % max(1, (int) ceil(count($wilayah[$provinsi]) * 0.6))];
             $nomor = 39 + $i;
-            $namaKota = trim(str_replace(['Kota ', 'Kab. '], '', $kota));
+            $kunci = $provinsi.'|'.$kota;
+            $ke = $urutan[$kunci] ?? 0;
+            $urutan[$kunci] = $ke + 1;
             $hasil[] = [
                 'nomor' => $nomor,
                 'email' => sprintf('panti.%04d@demo.test', $nomor),
-                'nama' => "Panti Asuhan Amanah {$namaKota} {$nomor}",
+                'nama' => self::namaPanti($kunci, $ke),
                 'pj' => 'PJ '.self::nama($nomor),
                 'provinsi' => $provinsi,
                 'kota' => $kota,
@@ -88,13 +95,12 @@ class DaftarAkunDemo
             $acak = crc32($kunci);
             $target = $acak % 10 < 2 ? min(2, max(1, $jumlah)) : 5 + ($acak >> 4) % 2; // 20% kab/kota tetap kecil
             $target = (int) max($jumlah, round($target * min(1, $skala * 5)));
-            $namaKota = trim(str_replace(['Kota ', 'Kab. '], '', $kota));
             for ($i = $jumlah; $i < $target; $i++) {
                 $nomor++;
                 $hasil[] = [
                     'nomor' => $nomor,
                     'email' => sprintf('panti.%04d@demo.test', $nomor),
-                    'nama' => self::AWALAN_PANTI[($acak + $i) % count(self::AWALAN_PANTI)].' '.$namaKota,
+                    'nama' => self::namaPanti($kunci, $i),
                     'pj' => 'PJ '.self::nama($nomor),
                     'provinsi' => $provinsi,
                     'kota' => $kota,
@@ -103,6 +109,21 @@ class DaftarAkunDemo
         }
 
         return $hasil;
+    }
+
+    /**
+     * Nama panti ke-$ke di satu kab/kota: awalan berbeda untuk tiap panti, tanpa nomor.
+     */
+    private static function namaPanti(string $kunci, int $ke): string
+    {
+        [$provinsi, $kota] = explode('|', $kunci);
+        $namaKota = trim(str_replace(['Kota ', 'Kab. '], '', $kota));
+        // Kab. Bogor vs Kota Bogor: panti di kabupaten diberi kata "Kabupaten" agar namanya tidak kembar.
+        if (str_starts_with($kota, 'Kab. ') && in_array('Kota '.$namaKota, (require database_path('data/wilayah.php'))[$provinsi] ?? [], true)) {
+            $namaKota = 'Kabupaten '.$namaKota;
+        }
+
+        return self::AWALAN_PANTI[(crc32($kunci) + $ke) % count(self::AWALAN_PANTI)].' '.$namaKota;
     }
 
     /** @return list<array{email: string, nama: string, provinsi: string, kota: string, gender: string}> */
