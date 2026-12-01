@@ -315,23 +315,22 @@ function warnai() {
     gambar();
 }
 
-// Klik provinsi di peta Indonesia: kamera mendekat dan provinsi terangkat, lalu pindah ke halaman analisisnya.
-async function keHalamanProvinsi(nama) {
-    if (modeProvinsi || !akar.dataset.halaman) return buka(nama);
-    await buka(nama);
-    setTimeout(() => { location.href = `${akar.dataset.halaman}/${slug(nama)}`; }, renderer ? 950 : 0);
+// Pindah halaman dengan peta memudar singkat (tanpa animasi kamera yang membuat peta seperti melebar).
+function pergiKe(alamat) {
+    panggung.classList.add('pergi');
+    setTimeout(() => { location.href = alamat; }, renderer ? 180 : 0);
 }
 
-// Klik kab/kota hijau di halaman provinsi: kamera mendekat ke kab/kota itu, lalu buka halaman pantinya.
+// Klik provinsi di peta Indonesia: buka halaman analisis provinsinya.
+function keHalamanProvinsi(nama) {
+    if (modeProvinsi || !akar.dataset.halaman) return buka(nama);
+    pergiKe(`${akar.dataset.halaman}/${slug(nama)}`);
+}
+
+// Klik kab/kota hijau di halaman provinsi: buka halaman pantinya.
 function keHalamanKab(nama) {
     if (!modeProvinsi || modeKab || statusDari(nama) !== 'menerima') return;
-    const g = grupKab?.children.find((c) => c.userData.nama === nama);
-    if (g && renderer) {
-        const kotak = new THREE.Box3().setFromObject(g);
-        const ukuran = kotak.getSize(new THREE.Vector3());
-        arahkanKamera(kotak.getCenter(new THREE.Vector3()), jarakUntuk(ukuran.x + 0.3, ukuran.z + 0.3), 700);
-    }
-    setTimeout(() => { location.href = `${location.pathname.replace(/\/$/, '')}/${slug(nama)}`; }, g && renderer ? 750 : 0);
+    pergiKe(`${location.pathname.replace(/\/$/, '')}/${slug(nama)}`);
 }
 
 async function buka(nama) {
@@ -427,7 +426,7 @@ async function muat() {
     // Di dashboard /analitik filter waktu dan jenis datang dari remah OLAP halaman (data-filter).
     const tetap = JSON.parse(akar.dataset.filter || '{}');
     const q = new URLSearchParams();
-    for (const nama of ['tahun', 'kuartal', 'bulan', 'hari', 'jenis']) {
+    for (const nama of ['tahun', 'kuartal', 'bulan', 'hari', 'jenis', 'dari', 'sampai', 'ramadan']) {
         const v = $(`f-${nama}`)?.value || tetap[nama];
         if (v) q.set(nama, v);
     }

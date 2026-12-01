@@ -14,54 +14,46 @@ use Illuminate\View\View;
  */
 class AnalitikController extends Controller
 {
-    public const TAB = ['ringkasan' => 'Ringkasan', 'penyaluran' => 'DW 1 · Penyaluran', 'pemerataan' => 'DW 2 · Muzakki & Pemerataan', 'pembayaran' => 'DW 3 · Pembayaran'];
+    public const TAB = ['ringkasan' => 'Ringkasan', 'penyaluran' => 'Penyaluran', 'pemerataan' => 'Muzakki & pemerataan', 'pembayaran' => 'Pembayaran'];
 
     public function index(Request $request): View
     {
         $q = $request->validate([
             'tab' => ['nullable', 'in:'.implode(',', array_keys(self::TAB))],
-            'tahun' => ['nullable', 'integer', 'between:2000,2100'],
-            'kuartal' => ['nullable', 'integer', 'between:1,4'],
-            'bulan' => ['nullable', 'integer', 'between:1,12'],
+            'periode' => ['nullable', 'regex:/^(12-bulan|tahun-\d{4}|ramadan-\d{4})$/'],
+            'dari' => ['nullable', 'date_format:Y-m'],
+            'sampai' => ['nullable', 'date_format:Y-m'],
+            'per' => ['nullable', 'in:'.implode(',', array_keys(OlapDw::BUTIR))],
             'jenis' => ['nullable', 'in:fitrah,mal'],
-            'kanal' => ['nullable', 'in:qris,va_bank,ewallet,belum'],
-            'baris' => ['nullable', 'in:kelompok,provinsi,waktu'],
-            'kolom' => ['nullable', 'in:kelompok,provinsi,waktu'],
+            'pulau' => ['nullable', 'string', 'max:40'],
+            'provinsi' => ['nullable', 'string', 'max:100'],
+            'kanal' => ['nullable', 'in:qris,va_bank,ewallet'],
+            'pivot' => ['nullable', 'in:wilayah-waktu,waktu-wilayah'],
+            'wil' => ['nullable', 'in:pulau,provinsi,kab'],
         ]);
         $tab = $q['tab'] ?? 'ringkasan';
-
-        // Drill-down waktu harus berurutan: kuartal butuh tahun, bulan butuh kuartal yang cocok.
-        if (empty($q['tahun'])) {
-            unset($q['kuartal'], $q['bulan']);
-        }
-        if (! empty($q['bulan'])) {
-            $q['kuartal'] = intdiv($q['bulan'] - 1, 3) + 1;
-        } elseif (empty($q['kuartal'])) {
-            unset($q['bulan']);
-        }
         if ($tab !== 'pembayaran') {
             unset($q['kanal']); // kanal hanya ada di fakta pembayaran
         }
-        // Pivot: satu sumbu waktu, satu sumbu wilayah.
-        $baris = $q['baris'] ?? 'kelompok';
-        $kolom = $q['kolom'] ?? 'waktu';
-        if (($baris === 'waktu') === ($kolom === 'waktu')) {
-            [$baris, $kolom] = ['kelompok', 'waktu'];
-        }
 
         try {
+            $f = OlapDw::filter($q);
             $data = match ($tab) {
-                'ringkasan' => ['nasional' => AnalitikDw::nasional($q), 'penyaluran' => OlapDw::penyaluran($q), 'pembayaran' => OlapDw::pembayaran($q)],
-                'penyaluran' => ['penyaluran' => OlapDw::penyaluran($q, $baris, $kolom)],
-                'pemerataan' => ['nasional' => AnalitikDw::nasional($q), 'aliran' => OlapDw::aliran($q)],
-                'pembayaran' => ['pembayaran' => OlapDw::pembayaran($q)],
+                'ringkasan' => ['nasional' => AnalitikDw::nasional($f), 'penyaluran' => OlapDw::penyaluran($f), 'pembayaran' => OlapDw::pembayaran($f)],
+                'penyaluran' => ['penyaluran' => OlapDw::penyaluran($f, $q['pivot'] ?? 'wilayah-waktu', $q['wil'] ?? null)],
+                'pemerataan' => ['nasional' => AnalitikDw::nasional($f), 'aliran' => OlapDw::aliran($f)],
+                'pembayaran' => ['pembayaran' => OlapDw::pembayaran($f)],
             };
-            $data['tahun'] = OlapDw::daftarTahun();
-            $data['etl'] = AnalitikDw::etlTerakhir();
+            $pilihan = [
+                'bulan' => OlapDw::daftarBulan(),
+                'tahun' => OlapDw::daftarTahun(),
+                'wilayah' => OlapDw::daftarWilayah($f['pulau'] ?? null),
+            ];
+            $etl = AnalitikDw::etlTerakhir();
         } catch (QueryException) {
-            $data = null; // zakat_dw belum dibuat atau belum diisi ETL
+            [$f, $data, $pilihan, $etl] = [[], null, null, null]; // zakat_dw belum dibuat atau belum diisi ETL
         }
 
-        return view('analitik.index', ['tab' => $tab, 'q' => $q, 'baris' => $baris, 'kolom' => $kolom, 'data' => $data]);
+        return view('analitik.index', compact('tab', 'q', 'f', 'data', 'pilihan', 'etl'));
     }
 }

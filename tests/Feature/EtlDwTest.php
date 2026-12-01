@@ -92,22 +92,28 @@ class EtlDwTest extends TestCase
         $panitia = User::factory()->create(['role' => 'panitia', 'is_active' => true]);
         $buka = fn (array $q) => $this->actingAs($panitia)->get(route('analitik.index', $q))->assertOk();
 
-        // Drill-down: semua tahun → 2026 → kuartal 3 → Juli (per hari).
-        $buka(['tab' => 'penyaluran', 'jenis' => 'mal'])->assertSee('Zakat maal paling banyak pada 2026: Rp5,0 juta')->assertSee('Slice');
-        $buka(['tab' => 'penyaluran', 'jenis' => 'mal', 'tahun' => 2026])->assertSee('Kuartal 3')->assertDontSee('Rp3,0 juta');
-        $buka(['tab' => 'penyaluran', 'tahun' => 2026, 'bulan' => 7])->assertSee('10 Jul')->assertSee('Juli');
+        // Slice waktu lewat preset dan rentang Dari–Sampai.
+        $buka(['tab' => 'penyaluran', 'jenis' => 'mal'])->assertSee('Rp3,0 juta')->assertSee('Rp5,0 juta')->assertSee('Jul 2026');
+        $buka(['tab' => 'penyaluran', 'periode' => 'tahun-2025'])->assertSee('Rp3,0 juta')->assertDontSee('Rp5,0 juta');
+        $buka(['tab' => 'penyaluran', 'dari' => '2026-01', 'sampai' => '2026-12'])->assertSee('Rp5,0 juta')->assertDontSee('Rp3,0 juta');
 
-        // Pivot: kelompok wilayah × tahun, lalu ditukar.
-        $buka(['tab' => 'penyaluran'])->assertSee('Tabel pivot: kelompok wilayah × tahun');
-        $buka(['tab' => 'penyaluran', 'baris' => 'waktu', 'kolom' => 'provinsi'])->assertSee('Tabel pivot: tahun × provinsi')->assertSee('baris dan kolom ditukar');
+        // Roll-up ke per tahun; kolom 2026 menjadi tautan drill-down ke bulan-bulannya.
+        $buka(['tab' => 'penyaluran', 'per' => 'tahun'])->assertSee('per=bulan&amp;dari=2026-01&amp;sampai=2026-12', false);
+
+        // Slice wilayah: provinsi tanpa transaksi.
+        $buka(['tab' => 'penyaluran', 'provinsi' => 'Bali'])->assertSee('Belum ada data pada filter ini');
+
+        // Pivot ditukar: waktu sebagai baris.
+        $buka(['tab' => 'penyaluran', 'pivot' => 'waktu-wilayah', 'wil' => 'provinsi'])->assertSee('<th>Kuartal</th>', false)->assertSee('K3 2026');
 
         // DW 3: dice jenis + kanal.
-        $buka(['tab' => 'pembayaran'])->assertSee('67%')->assertSee('kedaluwarsa');
-        $buka(['tab' => 'pembayaran', 'jenis' => 'mal', 'kanal' => 'ewallet'])->assertSee('jenis = maal, kanal = E-wallet')->assertSee('GoPay')->assertDontSee('>QRIS</td>', false);
+        $buka(['tab' => 'pembayaran'])->assertSee('67%');
+        $buka(['tab' => 'pembayaran', 'jenis' => 'mal', 'kanal' => 'ewallet'])->assertSee('GoPay')->assertDontSee('<b>QRIS</b>', false);
 
         // DW 2 dan ringkasan.
         $buka(['tab' => 'pemerataan'])->assertSee('id="peta-zakat"', false);
-        $buka([])->assertSee('Indonesia')->assertSee('Lihat DW 3 Pembayaran');
+        $buka([])->assertSee('Pembayaran berhasil')->assertSee('Cakupan wilayah');
+        $this->actingAs($panitia)->get(route('analitik.index', ['periode' => 'kemarin']))->assertSessionHasErrors('periode');
     }
 
     public function test_province_page_shows_regencies_with_rice_and_money_separately(): void

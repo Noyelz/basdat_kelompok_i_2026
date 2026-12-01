@@ -1,69 +1,86 @@
 @php
-    use App\Support\AnalitikDw;
-
     $n = $data['nasional'];
     $s = $data['penyaluran'];
     $b = $data['pembayaran'];
-
-    // Kanal yang paling banyak dipakai di periode pertama dan terakhir (tren DW 3).
-    $pangsa = fn (array $p, string $kanal) => $p['total'] > 0 ? (int) round(($p['kanal'][$kanal] ?? 0) / $p['total'] * 100) : 0;
-    $awal = $b['periode'][0] ?? null;
-    $akhir = count($b['periode']) > 1 ? end($b['periode']) : null;
-    $gagal = $b['pesanan'] - $b['berhasil'];
-    $lamaFitrah = $s['fitrah']['lama'];
+    $tampil = ($f['jenis'] ?? null) === 'mal' ? 'maal' : 'fitrah';
+    $seri = fn (string $kolom) => array_map(fn ($p) => ['label' => $p['label'], 'turun' => $p['turun'], 'nilai' => $p[$kolom]], $s['periode']);
+    $warnaKanal = ['qris' => '#325c1c', 'va_bank' => '#8fae6e', 'ewallet' => '#d9a520', 'belum' => '#d8d3c3'];
 @endphp
 
-<section class="ringkas">
-    <div>
-        <h1>Indonesia</h1>
-        <p class="sub">{{ $periodeTeks }} · {{ $n['provinsi_menerima'] }} provinsi, {{ $angka($n['panti_menerima']) }} panti menerima</p>
-        @include('analitik._lingkaran', ['cakupan' => $n['wilayah'], 'ukuran' => 150])
+<div class="baris kpi">
+    <div class="kartu">
+        <small>Beras fitrah tersalur</small>
+        <strong>{{ $n['fitrah']['kg'] > 0 ? $beras($n['fitrah']['kg_tersalur']) : '–' }}</strong>
+        <span>dari {{ $beras($n['fitrah']['kg']) }} dibayar · {{ $angka($n['fitrah']['transaksi']) }} transaksi</span>
+        <div class="meter"><i style="width:{{ $persen($n['fitrah']['kg_tersalur'], $n['fitrah']['kg']) }}%"></i></div>
     </div>
-    @if (($q['jenis'] ?? null) !== 'mal')
-        <div class="angka">
-            <small>Zakat fitrah tersalur</small>
-            <strong>{{ AnalitikDw::beras($n['fitrah']['kg_tersalur']) }} beras</strong>
-            <span>dari {{ AnalitikDw::beras($n['fitrah']['kg']) }} yang dibayarkan · {{ $angka($n['fitrah']['transaksi']) }} transaksi</span>
-        </div>
-    @endif
-    @if (($q['jenis'] ?? null) !== 'fitrah')
-        <div class="angka maal">
-            <small>Zakat maal tersalur</small>
-            <strong>{{ AnalitikDw::rupiah($n['maal']['rp_tersalur']) }}</strong>
-            <span>dari {{ AnalitikDw::rupiah($n['maal']['rp']) }} yang dibayarkan · {{ $angka($n['maal']['transaksi']) }} transaksi</span>
-        </div>
-    @endif
-</section>
+    <div class="kartu">
+        <small>Zakat maal tersalur</small>
+        <strong>{{ $n['maal']['rp'] > 0 ? $rupiah($n['maal']['rp_tersalur']) : '–' }}</strong>
+        <span>dari {{ $rupiah($n['maal']['rp']) }} dibayar · {{ $angka($n['maal']['transaksi']) }} transaksi</span>
+        <div class="meter emas"><i style="width:{{ $persen($n['maal']['rp_tersalur'], $n['maal']['rp']) }}%"></i></div>
+    </div>
+    <div class="kartu">
+        <small>Kabupaten/kota menerima</small>
+        <strong>{{ $angka($n['wilayah']['menerima']) }} <span>/ {{ $angka($n['wilayah']['total']) }}</span></strong>
+        <span>{{ $angka($n['panti_menerima']) }} panti di {{ $n['provinsi_menerima'] }} provinsi</span>
+        <div class="meter"><i style="width:{{ $persen($n['wilayah']['menerima'], $n['wilayah']['total']) }}%"></i></div>
+    </div>
+    <div class="kartu">
+        <small>Pembayaran berhasil</small>
+        <strong>{{ $persen($b['berhasil'], $b['pesanan']) }}%</strong>
+        <span>{{ $angka($b['berhasil']) }} dari {{ $angka($b['pesanan']) }} pesanan</span>
+        <div class="meter"><i style="width:{{ $persen($b['berhasil'], $b['pesanan']) }}%"></i></div>
+    </div>
+</div>
 
-<ol class="temuan">
-    <li>
-        <b>{{ ($q['jenis'] ?? null) === 'mal' ? $persen($s['maal']['rp_tersalur'], $s['maal']['rp']) : $persen($s['fitrah']['kg_tersalur'], $s['fitrah']['kg']) }}%</b>
-        <p>
-            @if ($s['fitrah']['kg'] > 0)
-                {{ $persen($s['fitrah']['kg_tersalur'], $s['fitrah']['kg']) }}% beras fitrah sudah sampai di panti{{ $lamaFitrah !== null ? ', rata-rata '.$angka($lamaFitrah, 1).' hari setelah dibayar' : '' }}.
-            @endif
-            @if ($s['maal']['rp'] > 0)
-                Zakat maal {{ $persen($s['maal']['rp_tersalur'], $s['maal']['rp']) }}% sudah diserahkan ke panti.
-            @endif
-            <a href="{{ $ke(['tab' => 'penyaluran']) }}">Lihat DW 1 Penyaluran →</a>
-        </p>
-    </li>
-    <li>
-        <b>{{ $persen($n['wilayah']['menerima'], $n['wilayah']['total']) }}%</b>
-        <p>
-            {{ $angka($n['wilayah']['menerima']) }} dari {{ $angka($n['wilayah']['total']) }} kabupaten/kota sudah menerima zakat.
-            {{ $angka($n['wilayah']['belum']) }} kabupaten/kota punya panti mitra tetapi belum menerima, dan {{ $angka($n['wilayah']['tanpa_panti']) }} belum punya panti mitra sama sekali.
-            <a href="{{ $ke(['tab' => 'pemerataan']) }}">Lihat peta di DW 2 →</a>
-        </p>
-    </li>
-    <li>
-        <b>{{ $persen($gagal, $b['pesanan']) }}%</b>
-        <p>
-            {{ $angka($gagal) }} dari {{ $angka($b['pesanan']) }} pesanan tidak dibayar (batal, kedaluwarsa, atau masih menunggu).
-            @if ($awal && $akhir)
-                Pemakaian e-wallet bergeser dari {{ $pangsa($awal, 'ewallet') }}% pembayaran pada {{ $awal['label'] }} menjadi {{ $pangsa($akhir, 'ewallet') }}% pada {{ $akhir['label'] }}.
-            @endif
-            <a href="{{ $ke(['tab' => 'pembayaran']) }}">Lihat DW 3 Pembayaran →</a>
-        </p>
-    </li>
-</ol>
+<div class="baris lebar-sempit">
+    <section class="kartu" data-tampil="{{ $tampil }}">
+        <div class="kartu-kepala">
+            <div><h2>Zakat dibayar per {{ strtolower(\App\Support\OlapDw::BUTIR[$f['per']]) }}</h2><p>Klik kolom untuk melihat rinciannya</p></div>
+            <div class="kartu-kendali">@include('analitik._saklar')@include('analitik._per')</div>
+        </div>
+        <div class="hanya-fitrah">@include('analitik._kolom', ['item' => $seri('kg'), 'format' => $beras, 'emas' => false])</div>
+        <div class="hanya-maal">@include('analitik._kolom', ['item' => $seri('rp'), 'format' => $rupiah, 'emas' => true])</div>
+    </section>
+    <section class="kartu">
+        <div class="kartu-kepala"><div><h2>Cakupan wilayah</h2><p>Kabupaten/kota yang sudah menerima zakat</p></div></div>
+        @include('analitik._lingkaran', ['cakupan' => $n['wilayah'], 'ukuran' => 140])
+    </section>
+</div>
+
+<div class="baris dua">
+    <section class="kartu" data-tampil="{{ $tampil }}">
+        <div class="kartu-kepala">
+            <div><h2>Panti penerima terbesar</h2><p>Lima panti teratas pada filter ini</p></div>
+            <div class="kartu-kendali">@include('analitik._saklar')</div>
+        </div>
+        @foreach (['fitrah' => $beras, 'maal' => $rupiah] as $jenis => $format)
+            @php($daftar = array_slice($s['teratas'][$jenis], 0, 5))
+            @php($maks = max(array_merge([1], array_column($daftar, 'nilai'))))
+            <div class="hbar hanya-{{ $jenis }}">
+                @forelse ($daftar as $i => $r)
+                    <span class="nm">{{ $r['nama'] }}<small>{{ $r['kab_kota'] }}, {{ $r['provinsi'] }}</small></span>
+                    <span class="jl"><i @class(['emas' => $jenis === 'maal']) style="width:{{ round($r['nilai'] / $maks * 100, 1) }}%;--i:{{ $i }}"></i></span>
+                    <span class="ang">{{ $format((float) $r['nilai']) }}</span>
+                @empty
+                    <p class="kosong">Belum ada panti penerima.</p>
+                @endforelse
+            </div>
+        @endforeach
+    </section>
+    <section class="kartu">
+        <div class="kartu-kepala"><div><h2>Kanal pembayaran</h2><p>Bagian dari pembayaran yang berhasil</p></div></div>
+        @php($kanal = array_values(array_filter($b['kanal'], fn ($k) => $k['berhasil'] > 0)))
+        @php($maks = max(array_merge([1], array_column($kanal, 'berhasil'))))
+        <div class="hbar">
+            @forelse ($kanal as $i => $k)
+                <span class="nm"><i class="titik" style="background:{{ $warnaKanal[$k['kanal']] ?? '#999' }}"></i>{{ $k['nama'] }}</span>
+                <span class="jl"><i style="width:{{ round($k['berhasil'] / $maks * 100, 1) }}%;--i:{{ $i }};background:{{ $warnaKanal[$k['kanal']] ?? '#999' }}"></i></span>
+                <span class="ang">{{ $persen($k['berhasil'], $b['berhasil']) }}%</span>
+            @empty
+                <p class="kosong">Belum ada pembayaran.</p>
+            @endforelse
+        </div>
+    </section>
+</div>

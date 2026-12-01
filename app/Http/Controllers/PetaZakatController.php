@@ -20,6 +20,9 @@ class PetaZakatController extends Controller
             'bulan' => ['nullable', 'integer', 'between:1,12'],
             'hari' => ['nullable', 'integer', 'between:1,31'],
             'jenis' => ['nullable', 'in:fitrah,mal'],
+            'dari' => ['nullable', 'date_format:Y-m'],
+            'sampai' => ['nullable', 'date_format:Y-m'],
+            'ramadan' => ['nullable', 'boolean'],
         ]);
 
         // Semua dari data warehouse: panti dari dim_yayasan, zakat dari fakta_penyaluran (tanggal bayar WIB di dim_waktu).

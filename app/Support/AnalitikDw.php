@@ -19,9 +19,9 @@ class AnalitikDw
     {
         $dw = DB::connection('dw');
         $jenis = $dw->table('dim_jenis_zakat')->pluck('jenis_zakat_key', 'kode');
-        $fakta = fn () => OlapDw::waktu($dw->table('fakta_penyaluran as f'), $f);
+        $semua = fn () => OlapDw::wilayah(OlapDw::waktu($dw->table('fakta_penyaluran as f'), $f), $f);
 
-        $fakta = $fakta()
+        $fakta = $semua()
             ->groupBy('jenis_zakat_key')
             ->selectRaw('jenis_zakat_key, COUNT(*) AS transaksi, SUM(nilai_zakat_rp) AS rp, SUM(beras_kg) AS kg,
                 SUM(CASE WHEN is_tersalur = 1 THEN nilai_zakat_rp ELSE 0 END) AS rp_tersalur,
@@ -31,14 +31,16 @@ class AnalitikDw
         $fitrah = $fakta[$jenis['fitrah'] ?? 0] ?? null;
         $maal = $fakta[$jenis['mal'] ?? 0] ?? null;
 
-        $semua = fn () => OlapDw::waktu($dw->table('fakta_penyaluran as f'), $f);
+        $lokasi = $dw->table('dim_lokasi')
+            ->when($f['pulau'] ?? null, fn ($q, $v) => $q->where('kelompok_wilayah', $v))
+            ->when($f['provinsi'] ?? null, fn ($q, $v) => $q->where('provinsi', $v));
 
         return [
-            'wilayah' => self::cakupan($dw->table('dim_lokasi'), $f),
+            'wilayah' => self::cakupan($lokasi, $f),
             'fitrah' => ['kg' => (float) ($fitrah->kg ?? 0), 'kg_tersalur' => (float) ($fitrah->kg_tersalur ?? 0), 'transaksi' => (int) ($fitrah->transaksi ?? 0)],
             'maal' => ['rp' => (float) ($maal->rp ?? 0), 'rp_tersalur' => (float) ($maal->rp_tersalur ?? 0), 'transaksi' => (int) ($maal->transaksi ?? 0)],
             'panti_menerima' => (int) $semua()->distinct()->count('f.yayasan_key'),
-            'provinsi_menerima' => (int) $semua()->join('dim_lokasi', 'dim_lokasi.lokasi_key', '=', 'f.lokasi_key')->distinct()->count('dim_lokasi.provinsi'),
+            'provinsi_menerima' => (int) $semua()->distinct()->count('l.provinsi'),
             'etl' => $dw->table('etl_log')->where('status', 'berhasil')->latest('id')->value('selesai_at'),
         ];
     }

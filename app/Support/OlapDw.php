@@ -2,34 +2,98 @@
 
 namespace App\Support;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Operasi OLAP untuk dashboard /analitik. Hanya membaca zakat_dw.
+ * Query OLAP untuk dashboard /analitik. Hanya membaca zakat_dw.
  *
- * Filter $f (semua opsional):
- *  - tahun, kuartal, bulan : posisi drill-down waktu (Semua → Tahun → Kuartal → Bulan → Hari)
- *  - jenis                 : slice jenis zakat ('fitrah' atau 'mal')
- *  - kanal                 : slice kanal pembayaran (khusus DW 3)
+ * Filter $f (semua opsional, sudah dinormalkan oleh filter()):
+ *  - dari, sampai  : rentang bulan 'YYYY-MM' (slice waktu)
+ *  - ramadan       : hanya hari-hari Ramadan (dim_waktu.is_ramadan)
+ *  - per           : butir waktu grafik: tahun | kuartal | bulan | hari (roll-up / drill-down)
+ *  - jenis         : 'fitrah' atau 'mal'
+ *  - pulau, provinsi : wilayah (dim_lokasi)
+ *  - kanal         : kanal pembayaran (khusus DW 3)
  * Fitrah selalu dalam kg beras, maal dalam rupiah; keduanya tidak pernah dijumlahkan.
  */
 class OlapDw
 {
-    public const NAMA_KUARTAL = [1 => 'Kuartal 1', 'Kuartal 2', 'Kuartal 3', 'Kuartal 4'];
+    public const BUTIR = ['tahun' => 'Tahun', 'kuartal' => 'Kuartal', 'bulan' => 'Bulan', 'hari' => 'Hari'];
 
-    /** Tingkat waktu yang ditampilkan untuk filter saat ini (satu tingkat di bawah posisi drill-down). */
-    public static function tingkat(array $f): string
+    /**
+     * Normalkan masukan dashboard: preset periode → dari/sampai, butir waktu otomatis, dsb.
+     *
+     * @param  array<string, mixed>  $q
+     * @return array<string, mixed>
+     */
+    public static function filter(array $q): array
     {
-        return match (true) {
-            ! empty($f['bulan']) => 'hari',
-            ! empty($f['kuartal']) => 'bulan',
-            ! empty($f['tahun']) => 'kuartal',
-            default => 'tahun',
+        [$awal, $akhir] = self::rentangData();
+        $f = array_filter([
+            'jenis' => $q['jenis'] ?? null, 'pulau' => $q['pulau'] ?? null, 'provinsi' => $q['provinsi'] ?? null,
+            'kanal' => $q['kanal'] ?? null, 'periode' => $q['periode'] ?? null,
+        ]);
+
+        $periode = $q['periode'] ?? null;
+        if ($periode === '12-bulan') {
+            [$dari, $sampai] = [CarbonImmutable::parse($akhir.'-01')->subMonths(11)->format('Y-m'), $akhir];
+        } elseif ($periode && preg_match('/^(tahun|ramadan)-(\d{4})$/', $periode, $m)) {
+            if ($m[1] === 'tahun') {
+                [$dari, $sampai] = ["$m[2]-01", "$m[2]-12"];
+            } else {
+                $idul = CarbonImmutable::parse(EtlDw::IDULFITRI[$m[2]] ?? "$m[2]-04-01");
+                [$dari, $sampai] = [$idul->subDays(30)->format('Y-m'), $idul->format('Y-m')];
+                $f['ramadan'] = true;
+            }
+        } else {
+            [$dari, $sampai] = [$q['dari'] ?? $awal, $q['sampai'] ?? $akhir];
+            unset($f['periode']);
+        }
+        if ($dari > $sampai) {
+            [$dari, $sampai] = [$sampai, $dari];
+        }
+        $f['dari'] = max($dari, $awal);
+        $f['sampai'] = min($sampai, $akhir);
+
+        // Butir waktu: pilihan pengguna, atau otomatis menurut panjang rentang.
+        $bulan = (int) CarbonImmutable::parse($f['dari'].'-01')->diffInMonths(CarbonImmutable::parse($f['sampai'].'-01')) + 1;
+        $f['per'] = $q['per'] ?? match (true) {
+            $bulan > 24 => 'tahun',
+            $bulan > 3 => 'bulan',
+            default => 'hari',
         };
+        // Grafik per hari hanya masuk akal untuk rentang pendek.
+        if ($f['per'] === 'hari' && $bulan > 3) {
+            $f['per'] = 'bulan';
+        }
+
+        return $f;
     }
 
-    /** Gabungkan fakta dengan dim_waktu dan terapkan posisi drill-down waktu. */
+    /** Bulan pertama dan terakhir yang punya data. @return array{0: string, 1: string} 'YYYY-MM' */
+    public static function rentangData(): array
+    {
+        $r = DB::connection('dw')->table('fakta_pembayaran')->selectRaw('MIN(waktu_key) AS a, MAX(waktu_key) AS b')->first();
+        $ubah = fn ($k, $cadangan) => $k ? substr((string) $k, 0, 4).'-'.substr((string) $k, 4, 2) : $cadangan;
+
+        return [$ubah($r->a ?? null, '2024-01'), $ubah($r->b ?? null, now('Asia/Jakarta')->format('Y-m'))];
+    }
+
+    /** Daftar bulan untuk dropdown Dari/Sampai. @return array<string, string> 'YYYY-MM' → 'Jan 2024' */
+    public static function daftarBulan(): array
+    {
+        [$awal, $akhir] = self::rentangData();
+        $hasil = [];
+        for ($b = CarbonImmutable::parse($awal.'-01'); $b->format('Y-m') <= $akhir; $b = $b->addMonth()) {
+            $hasil[$b->format('Y-m')] = $b->locale('id')->translatedFormat('M Y');
+        }
+
+        return $hasil;
+    }
+
+    /** Gabungkan fakta dengan dim_waktu dan terapkan rentang waktu. Kunci lama tahun/kuartal/bulan/hari tetap didukung (endpoint peta). */
     public static function waktu(Builder $q, array $f, string $kolom = 'f.waktu_key'): Builder
     {
         $q->join('dim_waktu as w', 'w.waktu_key', '=', $kolom);
@@ -38,12 +102,29 @@ class OlapDw
                 $q->where("w.$k", (int) $f[$k]);
             }
         }
+        if (! empty($f['dari'])) {
+            $q->where('w.waktu_key', '>=', (int) (str_replace('-', '', $f['dari']).'01'));
+        }
+        if (! empty($f['sampai'])) {
+            $q->where('w.waktu_key', '<=', (int) (str_replace('-', '', $f['sampai']).'31'));
+        }
+        if (! empty($f['ramadan'])) {
+            $q->where('w.is_ramadan', true);
+        }
 
         return $q;
     }
 
+    /** Gabungkan dim_lokasi (alias l) dan terapkan filter pulau/provinsi. */
+    public static function wilayah(Builder $q, array $f, string $kolom = 'f.lokasi_key'): Builder
+    {
+        return $q->join('dim_lokasi as l', 'l.lokasi_key', '=', $kolom)
+            ->when($f['pulau'] ?? null, fn ($q, $v) => $q->where('l.kelompok_wilayah', $v))
+            ->when($f['provinsi'] ?? null, fn ($q, $v) => $q->where('l.provinsi', $v));
+    }
+
     /** @return array<string, int> kode → jenis_zakat_key */
-    private static function jenis(): array
+    public static function jenis(): array
     {
         return DB::connection('dw')->table('dim_jenis_zakat')->pluck('jenis_zakat_key', 'kode')->all();
     }
@@ -53,14 +134,31 @@ class OlapDw
         return $q->when($f['jenis'] ?? null, fn ($q, $kode) => $q->where($kolom, $jenis[$kode] ?? 0));
     }
 
-    /** Label periode: 2025, "Kuartal 1", "Maret", atau "15 Mar". */
-    private static function labelPeriode(string $tingkat, int $nilai, array $f): string
+    /** Ekspresi SQL kunci periode untuk butir waktu. */
+    private static function kunciPeriode(string $per): string
     {
-        return match ($tingkat) {
-            'tahun' => (string) $nilai,
-            'kuartal' => self::NAMA_KUARTAL[$nilai] ?? "K$nilai",
-            'bulan' => \Carbon\CarbonImmutable::create(2000, $nilai, 1)->locale('id')->translatedFormat('F'),
-            default => $nilai.' '.\Carbon\CarbonImmutable::create(2000, (int) $f['bulan'], 1)->locale('id')->translatedFormat('M'),
+        return match ($per) {
+            'tahun' => 'w.tahun',
+            'kuartal' => 'w.tahun * 10 + w.kuartal',
+            'bulan' => 'w.tahun * 100 + w.bulan',
+            default => 'w.waktu_key',
+        };
+    }
+
+    /**
+     * Label periode dan filter untuk drill-down ke periode itu.
+     *
+     * @return array{label: string, turun: array<string, string>|null}
+     */
+    private static function periode(string $per, int $k): array
+    {
+        $bulan = fn (int $th, int $b) => CarbonImmutable::create($th, $b, 1)->locale('id');
+
+        return match ($per) {
+            'tahun' => ['label' => (string) $k, 'turun' => ['dari' => "$k-01", 'sampai' => "$k-12", 'per' => 'bulan']],
+            'kuartal' => ['label' => 'K'.($k % 10).' '.intdiv($k, 10), 'turun' => ['dari' => $bulan(intdiv($k, 10), ($k % 10) * 3 - 2)->format('Y-m'), 'sampai' => $bulan(intdiv($k, 10), ($k % 10) * 3)->format('Y-m'), 'per' => 'bulan']],
+            'bulan' => ['label' => $bulan(intdiv($k, 100), $k % 100)->translatedFormat('M Y'), 'turun' => ['dari' => $bulan(intdiv($k, 100), $k % 100)->format('Y-m'), 'sampai' => $bulan(intdiv($k, 100), $k % 100)->format('Y-m'), 'per' => 'hari']],
+            default => ['label' => CarbonImmutable::createFromFormat('Ymd', (string) $k)->locale('id')->translatedFormat('j M'), 'turun' => null],
         };
     }
 
@@ -69,14 +167,13 @@ class OlapDw
      *
      * @return array<string, mixed>
      */
-    public static function penyaluran(array $f, string $baris = 'kelompok', string $kolom = 'waktu'): array
+    public static function penyaluran(array $f, string $pivot = 'wilayah-waktu', ?string $wil = null): array
     {
         $dw = DB::connection('dw');
         $jenis = self::jenis();
         $kodeDari = array_flip($jenis);
-        $dasar = fn () => self::sliceJenis(self::waktu($dw->table('fakta_penyaluran as f'), $f), $f, $jenis);
+        $dasar = fn () => self::wilayah(self::sliceJenis(self::waktu($dw->table('fakta_penyaluran as f'), $f), $f, $jenis), $f);
 
-        // Total per jenis.
         $total = $dasar()->groupBy('f.jenis_zakat_key')
             ->selectRaw('f.jenis_zakat_key, COUNT(*) AS transaksi, SUM(f.beras_kg) AS kg, SUM(f.nilai_zakat_rp) AS rp,
                 SUM(CASE WHEN f.is_tersalur = 1 THEN f.beras_kg ELSE 0 END) AS kg_tersalur,
@@ -90,22 +187,19 @@ class OlapDw
             'lama' => $total[$kode]->lama ?? null, 'panti' => (int) ($total[$kode]->panti ?? 0),
         ];
 
-        // Drill-down waktu: satu tingkat di bawah posisi sekarang.
-        $tingkat = self::tingkat($f);
-        $periode = $dasar()->groupBy("w.$tingkat")
-            ->selectRaw("w.$tingkat AS nilai,
+        $kunci = self::kunciPeriode($f['per']);
+        $periode = $dasar()->groupByRaw($kunci)
+            ->selectRaw("$kunci AS k,
                 SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.beras_kg ELSE 0 END) AS kg,
                 SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.nilai_zakat_rp ELSE 0 END) AS rp", [$jenis['fitrah'] ?? 0, $jenis['mal'] ?? 0])
-            ->orderBy("w.$tingkat")->get()
-            ->map(fn ($p) => ['nilai' => (int) $p->nilai, 'label' => self::labelPeriode($tingkat, (int) $p->nilai, $f), 'kg' => (float) $p->kg, 'rp' => (float) $p->rp])->all();
+            ->orderByRaw($kunci)->get()
+            ->map(fn ($p) => [...self::periode($f['per'], (int) $p->k), 'kg' => (float) $p->kg, 'rp' => (float) $p->rp])->all();
 
-        // Panti penerima terbanyak (fitrah dan maal dipisah).
         $teratas = fn (string $kode, string $ukuran) => $dasar()
             ->where('f.jenis_zakat_key', $jenis[$kode] ?? 0)
             ->join('dim_yayasan as y', 'y.yayasan_key', '=', 'f.yayasan_key')
-            ->join('dim_lokasi as l', 'l.lokasi_key', '=', 'f.lokasi_key')
             ->groupBy('f.yayasan_key', 'y.nama', 'l.kab_kota', 'l.provinsi')
-            ->selectRaw("y.nama, l.kab_kota, l.provinsi, SUM(f.$ukuran) AS nilai")
+            ->selectRaw("y.nama, l.kab_kota, l.provinsi, SUM(f.$ukuran) AS nilai, COUNT(*) AS transaksi")
             ->orderByDesc('nilai')->limit(8)->get()->map(fn ($r) => (array) $r)->all();
 
         $status = $dasar()->groupBy('f.status_penyaluran')->selectRaw('f.status_penyaluran AS status, COUNT(*) AS jumlah')
@@ -113,52 +207,68 @@ class OlapDw
 
         return [
             'fitrah' => $ringkas('fitrah'), 'maal' => $ringkas('mal'),
-            'tingkat' => $tingkat, 'periode' => $periode,
+            'periode' => $periode,
             'teratas' => ['fitrah' => $teratas('fitrah', 'beras_kg'), 'maal' => $teratas('mal', 'nilai_zakat_rp')],
             'status' => $status,
-            'pivot' => self::pivot($f, $baris, $kolom),
+            'pivot' => self::pivot($f, $pivot, $wil),
         ];
     }
 
+    /** Tingkat wilayah bawaan pivot: satu tingkat di bawah filter wilayah (drill-down wilayah). */
+    public static function wilayahBawaan(array $f): string
+    {
+        return ! empty($f['provinsi']) ? 'kab' : (! empty($f['pulau']) ? 'provinsi' : 'pulau');
+    }
+
     /**
-     * Tabel pivot DW 1: baris wilayah (kelompok wilayah atau provinsi) × kolom waktu (tingkat drill-down), atau ditukar.
-     * Setiap sel memuat kg fitrah dan rupiah maal; tampilan memilih salah satunya.
+     * Tabel pivot DW 1: wilayah × waktu (atau ditukar). Sel memuat kg fitrah dan rupiah maal.
      *
-     * @return array{baris: list<string>, kolom: list<string>, sel: array<string, array<string, array{kg: float, rp: float}>>, sumbu_baris: string, sumbu_kolom: string}
+     * @return array<string, mixed>
      */
-    public static function pivot(array $f, string $baris = 'kelompok', string $kolom = 'waktu'): array
+    public static function pivot(array $f, string $arah = 'wilayah-waktu', ?string $wil = null): array
     {
         $dw = DB::connection('dw');
         $jenis = self::jenis();
-        $tingkat = self::tingkat($f);
-        $wilayah = $baris === 'provinsi' || $kolom === 'provinsi' ? 'l.provinsi' : 'l.kelompok_wilayah';
+        $wil ??= self::wilayahBawaan($f);
+        $kolomWil = ['pulau' => 'l.kelompok_wilayah', 'provinsi' => 'l.provinsi', 'kab' => 'l.kab_kota'][$wil];
+        // Kolom waktu tabel dibatasi: butir dinaikkan (roll-up) bila rentangnya terlalu panjang.
+        $bulan = (int) CarbonImmutable::parse($f['dari'].'-01')->diffInMonths(CarbonImmutable::parse($f['sampai'].'-01')) + 1;
+        $per = $f['per'];
+        if ($per === 'hari' && $bulan > 1) {
+            $per = 'bulan';
+        }
+        if ($per === 'bulan' && $bulan > 12) {
+            $per = 'kuartal';
+        }
+        if ($per === 'kuartal' && $bulan > 36) {
+            $per = 'tahun';
+        }
+        $kunci = self::kunciPeriode($per);
 
-        $hasil = self::sliceJenis(self::waktu($dw->table('fakta_penyaluran as f'), $f), $f, $jenis)
-            ->join('dim_lokasi as l', 'l.lokasi_key', '=', 'f.lokasi_key')
-            ->groupBy($wilayah, "w.$tingkat")
-            ->selectRaw("$wilayah AS wilayah, w.$tingkat AS waktu,
+        $hasil = self::wilayah(self::sliceJenis(self::waktu($dw->table('fakta_penyaluran as f'), $f), $f, $jenis), $f)
+            ->groupByRaw("$kolomWil, $kunci")
+            ->selectRaw("$kolomWil AS wilayah, $kunci AS k,
                 SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.beras_kg ELSE 0 END) AS kg,
                 SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.nilai_zakat_rp ELSE 0 END) AS rp", [$jenis['fitrah'] ?? 0, $jenis['mal'] ?? 0])
             ->get();
 
-        $daftarWilayah = $hasil->pluck('wilayah')->unique()->sort()->values()->all();
-        $daftarWaktu = $hasil->pluck('waktu')->unique()->sort()->values()->map(fn ($w) => self::labelPeriode($tingkat, (int) $w, $f))->all();
+        $daftarWil = $hasil->pluck('wilayah')->unique()->sort()->values()->all();
+        $daftarWaktu = $hasil->pluck('k')->unique()->sort()->values()->map(fn ($k) => self::periode($per, (int) $k)['label'])->all();
         $sel = [];
         foreach ($hasil as $h) {
-            $waktu = self::labelPeriode($tingkat, (int) $h->waktu, $f);
-            [$b, $k] = $kolom === 'waktu' ? [$h->wilayah, $waktu] : [$waktu, $h->wilayah];
+            $waktu = self::periode($per, (int) $h->k)['label'];
+            [$b, $k] = $arah === 'wilayah-waktu' ? [$h->wilayah, $waktu] : [$waktu, $h->wilayah];
             $sel[$b][$k] = ['kg' => (float) $h->kg, 'rp' => (float) $h->rp];
         }
-        $wilayahSumbu = $wilayah === 'l.provinsi' ? 'Provinsi' : 'Kelompok wilayah';
-        $waktuSumbu = ucfirst($tingkat);
+        $namaWil = ['pulau' => 'Pulau', 'provinsi' => 'Provinsi', 'kab' => 'Kabupaten/kota'][$wil];
 
-        return $kolom === 'waktu'
-            ? ['baris' => $daftarWilayah, 'kolom' => $daftarWaktu, 'sel' => $sel, 'sumbu_baris' => $wilayahSumbu, 'sumbu_kolom' => $waktuSumbu]
-            : ['baris' => $daftarWaktu, 'kolom' => $daftarWilayah, 'sel' => $sel, 'sumbu_baris' => $waktuSumbu, 'sumbu_kolom' => $wilayahSumbu];
+        return $arah === 'wilayah-waktu'
+            ? ['baris' => $daftarWil, 'kolom' => $daftarWaktu, 'sel' => $sel, 'judul_baris' => $namaWil, 'wil' => $wil]
+            : ['baris' => $daftarWaktu, 'kolom' => $daftarWil, 'sel' => $sel, 'judul_baris' => self::BUTIR[$per], 'wil' => $wil];
     }
 
     /**
-     * DW 2 Aliran: dari provinsi mana muzakki membayar dan ke provinsi mana zakatnya sampai.
+     * DW 2 Aliran: dari provinsi mana muzakki membayar dan ke provinsi mana zakatnya sampai (wilayah = lokasi panti).
      *
      * @return array<string, mixed>
      */
@@ -166,15 +276,14 @@ class OlapDw
     {
         $dw = DB::connection('dw');
         $jenis = self::jenis();
-        $dasar = fn () => self::sliceJenis(self::waktu($dw->table('fakta_aliran_zakat as f'), $f), $f, $jenis);
+        $dasar = fn () => self::wilayah(self::sliceJenis(self::waktu($dw->table('fakta_aliran_zakat as f'), $f), $f, $jenis), $f, 'f.lokasi_panti_key');
 
         $jumlah = (int) $dasar()->count();
         $lintas = (int) $dasar()->where('f.is_lintas_provinsi', true)->count();
         $arus = $dasar()->where('f.is_lintas_provinsi', true)
             ->join('dim_lokasi as asal', 'asal.lokasi_key', '=', 'f.lokasi_muzakki_key')
-            ->join('dim_lokasi as tuju', 'tuju.lokasi_key', '=', 'f.lokasi_panti_key')
-            ->groupBy('asal.provinsi', 'tuju.provinsi')
-            ->selectRaw('asal.provinsi AS asal, tuju.provinsi AS tujuan, COUNT(*) AS transaksi,
+            ->groupBy('asal.provinsi', 'l.provinsi')
+            ->selectRaw('asal.provinsi AS asal, l.provinsi AS tujuan, COUNT(*) AS transaksi,
                 SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.beras_kg ELSE 0 END) AS kg,
                 SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.nilai_zakat_rp ELSE 0 END) AS rp', [$jenis['fitrah'] ?? 0, $jenis['mal'] ?? 0])
             ->orderByDesc('transaksi')->limit(8)->get()->map(fn ($r) => (array) $r)->all();
@@ -183,7 +292,7 @@ class OlapDw
     }
 
     /**
-     * DW 3 Pembayaran: kanal yang dipakai muzakki, berapa yang berhasil, dan kapan mereka membayar.
+     * DW 3 Pembayaran: kanal yang dipakai muzakki, berapa yang berhasil, dan kapan mereka membayar (wilayah = lokasi muzakki).
      *
      * @return array<string, mixed>
      */
@@ -191,7 +300,9 @@ class OlapDw
     {
         $dw = DB::connection('dw');
         $jenis = self::jenis();
+        $pakaiWilayah = ! empty($f['pulau']) || ! empty($f['provinsi']);
         $dasar = fn () => self::sliceJenis(self::waktu($dw->table('fakta_pembayaran as f'), $f), $f, $jenis)
+            ->when($pakaiWilayah, fn ($q) => self::wilayah($q, $f, 'f.lokasi_muzakki_key'))
             ->join('dim_metode_pembayaran as m', 'm.metode_key', '=', 'f.metode_key')
             ->join('dim_status_pembayaran as s', 's.status_key', '=', 'f.status_key')
             ->when($f['kanal'] ?? null, fn ($q, $kanal) => $q->where('m.kanal', $kanal));
@@ -211,14 +322,13 @@ class OlapDw
             ->selectRaw('m.penyedia AS nama, m.kanal, COUNT(*) AS jumlah')->orderByDesc('jumlah')->get()
             ->map(fn ($p) => ['nama' => $p->nama, 'kanal' => $p->kanal, 'jumlah' => (int) $p->jumlah])->all();
 
-        // Pangsa kanal (pembayaran berhasil) per periode drill-down: memperlihatkan pergeseran ke e-wallet.
-        $tingkat = self::tingkat($f);
+        $kunci = self::kunciPeriode($f['per']);
         $periode = [];
-        foreach ($dasar()->where('f.is_berhasil', true)->groupBy("w.$tingkat", 'm.kanal')
-            ->selectRaw("w.$tingkat AS nilai, m.kanal, COUNT(*) AS jumlah")->orderBy("w.$tingkat")->get() as $r) {
-            $periode[(int) $r->nilai] ??= ['nilai' => (int) $r->nilai, 'label' => self::labelPeriode($tingkat, (int) $r->nilai, $f), 'kanal' => [], 'total' => 0];
-            $periode[(int) $r->nilai]['kanal'][$r->kanal] = (int) $r->jumlah;
-            $periode[(int) $r->nilai]['total'] += (int) $r->jumlah;
+        foreach ($dasar()->where('f.is_berhasil', true)->groupByRaw("$kunci, m.kanal")
+            ->selectRaw("$kunci AS k, m.kanal, COUNT(*) AS jumlah")->orderByRaw($kunci)->get() as $r) {
+            $periode[(int) $r->k] ??= [...self::periode($f['per'], (int) $r->k), 'kanal' => [], 'total' => 0];
+            $periode[(int) $r->k]['kanal'][$r->kanal] = (int) $r->jumlah;
+            $periode[(int) $r->k]['total'] += (int) $r->jumlah;
         }
 
         $jam = array_fill(0, 24, 0);
@@ -226,18 +336,35 @@ class OlapDw
             $jam[(int) $r->jam] = (int) $r->jumlah;
         }
 
+        $menit = $dasar()->where('f.is_berhasil', true)->avg('f.menit_sampai_bayar');
+
         return [
             'pesanan' => array_sum(array_column($kanal, 'pesanan')),
             'berhasil' => array_sum(array_column($kanal, 'berhasil')),
+            'rp' => array_sum(array_column($kanal, 'rp')),
+            'menit' => $menit !== null ? (float) $menit : null,
             'kanal' => $kanal, 'status' => $status, 'penyedia' => $penyedia,
-            'tingkat' => $tingkat, 'periode' => array_values($periode), 'jam' => $jam,
+            'periode' => array_values($periode), 'jam' => $jam,
         ];
     }
 
-    /** Tahun yang punya data di DW, untuk remah waktu. @return list<int> */
+    /** Pilihan dropdown wilayah. @return array{pulau: list<string>, provinsi: list<string>} */
+    public static function daftarWilayah(?string $pulau = null): array
+    {
+        $dw = DB::connection('dw');
+
+        return [
+            'pulau' => $dw->table('dim_lokasi')->distinct()->orderBy('kelompok_wilayah')->pluck('kelompok_wilayah')->all(),
+            'provinsi' => $dw->table('dim_lokasi')->when($pulau, fn ($q) => $q->where('kelompok_wilayah', $pulau))
+                ->distinct()->orderBy('provinsi')->pluck('provinsi')->all(),
+        ];
+    }
+
+    /** Tahun yang punya data (untuk preset periode). @return list<int> */
     public static function daftarTahun(): array
     {
-        return DB::connection('dw')->table('fakta_pembayaran as f')->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->distinct()->orderBy('w.tahun')->pluck('w.tahun')->map(fn ($t) => (int) $t)->all();
+        [$awal, $akhir] = self::rentangData();
+
+        return range((int) substr($akhir, 0, 4), (int) substr($awal, 0, 4));
     }
 }
