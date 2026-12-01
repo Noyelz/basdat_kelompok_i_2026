@@ -61,6 +61,50 @@ class DaftarAkunDemo
         return $hasil;
     }
 
+    /** Awalan nama panti pelengkap, supaya daftar panti tidak seragam. */
+    private const AWALAN_PANTI = ['Panti Asuhan Bina Insani', 'Yayasan Al-Ikhlas', 'Rumah Yatim Nurul Iman', 'Panti Asuhan Kasih Ibu', 'Yayasan Darul Aitam', 'Rumah Singgah Al-Hikmah', 'Panti Asuhan Muhammadiyah', 'Yayasan Mizan Amanah', 'Panti Asuhan Putra Harapan', 'Yayasan Baitul Yatim'];
+
+    /**
+     * Panti pelengkap (nomor 201 dst): ditambahkan di kab/kota yang sudah punya panti demo,
+     * sehingga kebanyakan kab/kota berisi 5–6 panti dan sebagian kecil (sekitar 20%) tetap 1–2 panti.
+     *
+     * @return list<array{email: string, nama: string, pj: string, provinsi: string, kota: string, nomor: int}>
+     */
+    public static function pantiPelengkap(float $skala = 1.0): array
+    {
+        $ada = [];
+        foreach (require database_path('data/provinsi.php') as $data) {
+            $ada[$data['provinsi'].'|'.$data['ibu_kota']] = ($ada[$data['provinsi'].'|'.$data['ibu_kota']] ?? 0) + 1;
+        }
+        foreach (self::pantiTambahan($skala) as $p) {
+            $ada[$p['provinsi'].'|'.$p['kota']] = ($ada[$p['provinsi'].'|'.$p['kota']] ?? 0) + 1;
+        }
+        ksort($ada);
+
+        $hasil = [];
+        $nomor = 200;
+        foreach ($ada as $kunci => $jumlah) {
+            [$provinsi, $kota] = explode('|', $kunci);
+            $acak = crc32($kunci);
+            $target = $acak % 10 < 2 ? min(2, max(1, $jumlah)) : 5 + ($acak >> 4) % 2; // 20% kab/kota tetap kecil
+            $target = (int) max($jumlah, round($target * min(1, $skala * 5)));
+            $namaKota = trim(str_replace(['Kota ', 'Kab. '], '', $kota));
+            for ($i = $jumlah; $i < $target; $i++) {
+                $nomor++;
+                $hasil[] = [
+                    'nomor' => $nomor,
+                    'email' => sprintf('panti.%04d@demo.test', $nomor),
+                    'nama' => self::AWALAN_PANTI[($acak + $i) % count(self::AWALAN_PANTI)].' '.$namaKota,
+                    'pj' => 'PJ '.self::nama($nomor),
+                    'provinsi' => $provinsi,
+                    'kota' => $kota,
+                ];
+            }
+        }
+
+        return $hasil;
+    }
+
     /** @return list<array{email: string, nama: string, provinsi: string, kota: string, gender: string}> */
     public static function muzakki(float $skala = 1.0): array
     {

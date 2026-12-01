@@ -11,7 +11,7 @@ use Random\Randomizer;
 use RuntimeException;
 
 /**
- * Transaksi DEMO Januari 2024 – November 2026 beserta stok beras, harga emas, dan penyalurannya.
+ * Sekitar 2.500 transaksi DEMO Januari 2024 – November 2026 beserta stok beras, harga emas, dan penyalurannya.
  *
  * php artisan db:seed --class=DemoTransaksiSeeder
  *
@@ -31,7 +31,7 @@ class DemoTransaksiSeeder extends Seeder
 
     public const BUKTI = 'bukti-serah-terima/demo-placeholder.svg';
 
-    private const JUMLAH = 1500;
+    private const JUMLAH = 2500;
 
     /** Minimal transaksi per provinsi supaya semua provinsi terisi. */
     private const MINIMAL_PER_PROVINSI = 12;
@@ -52,6 +52,9 @@ class DemoTransaksiSeeder extends Seeder
     private Randomizer $acak;
 
     private CarbonImmutable $akhir;
+
+    /** @var array<int, float> yayasan_id => bobot popularitas (0 = belum pernah menerima) */
+    private array $bobotPanti = [];
 
     /** @var array<string, int> id berikutnya per tabel */
     private array $id = [];
@@ -78,7 +81,7 @@ class DemoTransaksiSeeder extends Seeder
             ->where('yayasan.email', 'like', '%@demo.test')
             ->where('yayasan.status_verif', 'verified')
             ->orderBy('yayasan.id')
-            ->get(['yayasan.id', 'yayasan.provinsi', 'yayasan.pj_user_id', 'yayasan.jarak_jalan_km', 'yayasan.wilayah_layanan_id', 'wilayah_layanan.gudang_id', 'wilayah_layanan.hari_batas_fitrah'])
+            ->get(['yayasan.id', 'yayasan.email', 'yayasan.provinsi', 'yayasan.pj_user_id', 'yayasan.jarak_jalan_km', 'yayasan.wilayah_layanan_id', 'wilayah_layanan.gudang_id', 'wilayah_layanan.hari_batas_fitrah'])
             ->all();
         if (! $panitia || ! $muzakki || ! $panti) {
             throw new RuntimeException('Akun demo belum lengkap. Jalankan OperationalSeeder dan DemoAkunSeeder dulu.');
@@ -86,6 +89,11 @@ class DemoTransaksiSeeder extends Seeder
         $pantiPerProvinsi = [];
         foreach ($panti as $p) {
             $pantiPerProvinsi[$p->provinsi][] = $p;
+            // Popularitas panti: sebagian ramai, sebagian sedikit, sekitar 15% belum pernah menerima.
+            // Panti di ibu kota provinsi (panti.<provinsi>@demo.test) selalu menerima.
+            $u = $this->acak->getFloat(0, 1);
+            $bobot = match (true) { $u < 0.15 => 0.0, $u < 0.45 => 0.25, $u < 0.85 => 1.0, default => 3.0 };
+            $this->bobotPanti[$p->id] = preg_match('/^panti\.[a-z-]+@demo\.test$/', $p->email) ? max(1.0, $bobot) : $bobot;
         }
         $tarif = DB::table('tarif_pengiriman')->whereNull('berlaku_sampai')->orderBy('id')->get()->keyBy('wilayah_layanan_id');
         $metode = DB::table('metode_pembayaran')->where('is_active', true)->orderBy('urutan')->orderBy('id')->get()->groupBy('kanal');
@@ -116,11 +124,11 @@ class DemoTransaksiSeeder extends Seeder
                 $m = $muzakki[$this->acak->getInt(0, count($muzakki) - 1)];
                 if ($i < $wajib) {
                     // Putaran awal: setiap provinsi mendapat jatah minimal.
-                    $p = $this->pilih($pantiPerProvinsi[$daftarProvinsi[$i % count($daftarProvinsi)]]);
+                    $p = $this->pilihPanti($pantiPerProvinsi[$daftarProvinsi[$i % count($daftarProvinsi)]]);
                 } else {
                     $p = isset($pantiPerProvinsi[$m->provinsi]) && $this->acak->getFloat(0, 1) < 0.65
-                        ? $this->pilih($pantiPerProvinsi[$m->provinsi])
-                        : $panti[$this->acak->getInt(0, count($panti) - 1)];
+                        ? $this->pilihPanti($pantiPerProvinsi[$m->provinsi])
+                        : $this->pilihPanti($panti);
                 }
                 $fitrah = $this->acak->getFloat(0, 1) < 0.58;
                 $dibuat = $fitrah ? $this->tanggalFitrah((int) $p->hari_batas_fitrah) : $this->ambilBerbobot($hariMaal);
@@ -534,14 +542,31 @@ class DemoTransaksiSeeder extends Seeder
         $total = array_sum($bobot);
         $titik = $this->acak->getFloat(0, $total);
         foreach ($bobot as $kunci => $b) {
+            if ($b <= 0) {
+                continue; // bobot 0 tidak pernah terpilih
+            }
             $titik -= $b;
             if ($titik <= 0) {
                 return is_string($kunci) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $kunci) ? CarbonImmutable::parse($kunci, 'Asia/Jakarta') : $kunci;
             }
         }
-        $kunci = array_key_last($bobot);
+        $kunci = array_key_last(array_filter($bobot, fn ($b) => $b > 0)) ?? array_key_last($bobot);
 
         return is_string($kunci) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $kunci) ? CarbonImmutable::parse($kunci, 'Asia/Jakarta') : $kunci;
+    }
+
+    /** Pilih panti sesuai bobot popularitasnya; panti berbobot 0 tidak pernah terpilih. */
+    private function pilihPanti(array $daftar): object
+    {
+        $bobot = [];
+        foreach ($daftar as $i => $p) {
+            $bobot[$i] = $this->bobotPanti[$p->id] ?? 1.0;
+        }
+        if (array_sum($bobot) <= 0) {
+            return $this->pilih($daftar);
+        }
+
+        return $daftar[$this->ambilBerbobot($bobot)];
     }
 
     private function pilih(array $daftar): mixed

@@ -50,6 +50,19 @@ class DemoAkunTest extends TestCase
 
         $this->assertSame(3, DB::table('user')->where('role', 'panitia')->count());
         $this->assertSame(60, DB::table('user')->where('role', 'pemberi')->count());
-        $this->assertSame(38 + 8, DB::table('yayasan')->count());
+        $this->assertSame(38 + 8 + count(DaftarAkunDemo::pantiPelengkap(0.05)), DB::table('yayasan')->count());
+    }
+
+    public function test_most_regencies_with_orphanages_have_five_or_six(): void
+    {
+        $per = collect(require database_path('data/provinsi.php'))->map(fn ($d) => $d['provinsi'].'|'.$d['ibu_kota'])
+            ->concat(collect([...DaftarAkunDemo::pantiTambahan(), ...DaftarAkunDemo::pantiPelengkap()])->map(fn ($p) => $p['provinsi'].'|'.$p['kota']))
+            ->countBy();
+
+        $limaEnam = $per->filter(fn ($n) => $n >= 5 && $n <= 6)->count();
+        $kecil = $per->filter(fn ($n) => $n <= 2)->count();
+        $this->assertGreaterThan($per->count() * 0.7, $limaEnam);
+        $this->assertGreaterThan(0, $kecil);
+        $this->assertLessThan($per->count() * 0.3, $kecil);
     }
 }
