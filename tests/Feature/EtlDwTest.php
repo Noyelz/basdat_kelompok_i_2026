@@ -1,0 +1,82 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Concerns\BuatDataGudang;
+use Tests\TestCase;
+
+class EtlDwTest extends TestCase
+{
+    use BuatDataGudang;
+    use LazilyRefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Artisan::call('migrate', ['--database' => 'dw', '--path' => 'database/migrations/dw', '--force' => true]);
+    }
+
+    public function test_fact_totals_equal_website_totals_and_fitrah_is_kept_in_kg(): void
+    {
+        $this->seedProvinsi();
+        $surabaya = $this->buatPanti('Jawa Timur', 'Kota Surabaya', ['jumlah_mustahik_layak' => 10]);
+        $gresik = $this->buatPanti('Jawa Timur', 'Kab. Gresik', ['jumlah_mustahik_layak' => 10]);
+        $this->bayar($surabaya, 'mal', '900000.00', '2026-03-10 05:00:00', 'selesai');
+        $fitrah = $this->bayar($gresik, 'fitrah', '60000.00', '2026-03-12 05:00:00', 'selesai', ['biaya_admin_snapshot' => '1000.00', 'ongkir_snapshot' => '9000.00']);
+        DB::table('transaksi_fitrah')->insert(['transaksi_id' => $fitrah, 'katalog_beras_id' => $this->buatKatalog(), 'nama_beras_snapshot' => 'Medium', 'harga_per_kg_snapshot' => 13000, 'jumlah_jiwa' => 2, 'total_beras_kg' => '5.00', 'total_biaya_fitrah' => 50000]);
+        $this->bayar($surabaya, 'mal', '5000000.00', '2026-03-13 05:00:00', 'menunggu_alokasi', ['status_pembayaran' => 'cancelled', 'paid_at' => null, 'created_at' => '2026-03-13 05:00:00']);
+
+        $this->artisan('app:etl-dw')->assertSuccessful();
+        $dw = DB::connection('dw');
+
+        // DW 1: hanya yang dibayar; fitrah = nilai beras saja (60.000 − 1.000 − 9.000).
+        $this->assertSame(2, $dw->table('fakta_penyaluran')->count());
+        $this->assertEquals(950000, $dw->table('fakta_penyaluran')->sum('nilai_zakat_rp'));
+        $this->assertEquals(5, $dw->table('fakta_penyaluran')->sum('beras_kg'));
+        // DW 3: semua pesanan termasuk yang batal.
+        $this->assertSame(3, $dw->table('fakta_pembayaran')->count());
+        $this->assertSame(2, $dw->table('fakta_pembayaran')->where('is_berhasil', true)->count());
+        // Pemerataan: total sama dengan fakta penyaluran, semua kab/kota masuk dim_lokasi.
+        $this->assertEquals(950000, $dw->table('fakta_pemerataan')->sum('uang_diterima_rp'));
+        $this->assertEquals(5, $dw->table('fakta_pemerataan')->sum('beras_diterima_kg'));
+        $wilayah = collect(require database_path('data/wilayah.php'))->flatten()->count();
+        $this->assertSame($wilayah, $dw->table('dim_lokasi')->count());
+        // Tanggal memakai WIB: 2026-03-10 05:00 UTC = 10 Maret WIB.
+        $this->assertTrue($dw->table('fakta_penyaluran')->where('waktu_key', 20260310)->exists());
+        $this->assertSame('berhasil', $dw->table('etl_log')->latest('id')->value('status'));
+    }
+
+    public function test_etl_is_a_full_refresh_without_duplicates(): void
+    {
+        $this->seedProvinsi();
+        $panti = $this->buatPanti('Jawa Timur', 'Kota Surabaya', ['jumlah_mustahik_layak' => 10]);
+        $this->bayar($panti, 'mal', '900000.00', '2026-03-10 05:00:00', 'selesai');
+
+        $this->artisan('app:etl-dw')->assertSuccessful();
+        $this->artisan('app:etl-dw')->assertSuccessful();
+
+        $this->assertSame(1, DB::connection('dw')->table('fakta_penyaluran')->count());
+        $this->assertSame(2, DB::connection('dw')->table('etl_log')->count());
+    }
+
+    private function bayar(int $panti, string $jenis, string $total, ?string $dibayarUtc, string $salur = 'menunggu_alokasi', array $ubah = []): int
+    {
+        return DB::table('transaksi_zakat')->insertGetId([
+            'kode_transaksi' => 'T-'.Str::ulid(),
+            'user_id' => User::factory()->create(['role' => 'pemberi', 'provinsi' => 'Jawa Timur', 'kota_kabupaten' => 'Kota Surabaya'])->id,
+            'yayasan_id' => $panti,
+            'jenis_zakat' => $jenis,
+            'total_nominal' => $total,
+            'status_pembayaran' => 'simulated_paid',
+            'status_penyaluran' => $salur,
+            'paid_at' => $dibayarUtc,
+            'created_at' => $dibayarUtc,
+            ...$ubah,
+        ]);
+    }
+}
