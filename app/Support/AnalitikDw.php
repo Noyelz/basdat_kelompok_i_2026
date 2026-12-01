@@ -15,12 +15,13 @@ class AnalitikDw
      *
      * @return array<string, mixed>
      */
-    public static function nasional(): array
+    public static function nasional(array $f = []): array
     {
         $dw = DB::connection('dw');
         $jenis = $dw->table('dim_jenis_zakat')->pluck('jenis_zakat_key', 'kode');
+        $fakta = fn () => OlapDw::waktu($dw->table('fakta_penyaluran as f'), $f);
 
-        $fakta = $dw->table('fakta_penyaluran')
+        $fakta = $fakta()
             ->groupBy('jenis_zakat_key')
             ->selectRaw('jenis_zakat_key, COUNT(*) AS transaksi, SUM(nilai_zakat_rp) AS rp, SUM(beras_kg) AS kg,
                 SUM(CASE WHEN is_tersalur = 1 THEN nilai_zakat_rp ELSE 0 END) AS rp_tersalur,
@@ -30,12 +31,14 @@ class AnalitikDw
         $fitrah = $fakta[$jenis['fitrah'] ?? 0] ?? null;
         $maal = $fakta[$jenis['mal'] ?? 0] ?? null;
 
+        $semua = fn () => OlapDw::waktu($dw->table('fakta_penyaluran as f'), $f);
+
         return [
-            'wilayah' => self::cakupan($dw->table('dim_lokasi')),
+            'wilayah' => self::cakupan($dw->table('dim_lokasi'), $f),
             'fitrah' => ['kg' => (float) ($fitrah->kg ?? 0), 'kg_tersalur' => (float) ($fitrah->kg_tersalur ?? 0), 'transaksi' => (int) ($fitrah->transaksi ?? 0)],
             'maal' => ['rp' => (float) ($maal->rp ?? 0), 'rp_tersalur' => (float) ($maal->rp_tersalur ?? 0), 'transaksi' => (int) ($maal->transaksi ?? 0)],
-            'panti_menerima' => (int) $dw->table('fakta_penyaluran')->distinct()->count('yayasan_key'),
-            'provinsi_menerima' => (int) $dw->table('fakta_penyaluran')->join('dim_lokasi', 'dim_lokasi.lokasi_key', '=', 'fakta_penyaluran.lokasi_key')->distinct()->count('dim_lokasi.provinsi'),
+            'panti_menerima' => (int) $semua()->distinct()->count('f.yayasan_key'),
+            'provinsi_menerima' => (int) $semua()->join('dim_lokasi', 'dim_lokasi.lokasi_key', '=', 'f.lokasi_key')->distinct()->count('dim_lokasi.provinsi'),
             'etl' => $dw->table('etl_log')->where('status', 'berhasil')->latest('id')->value('selesai_at'),
         ];
     }
@@ -196,6 +199,12 @@ class AnalitikDw
         ];
     }
 
+    /** Waktu selesai ETL terakhir yang berhasil (UTC), atau null. */
+    public static function etlTerakhir(): ?string
+    {
+        return DB::connection('dw')->table('etl_log')->where('status', 'berhasil')->latest('id')->value('selesai_at');
+    }
+
     /** 7265 → "7,3 ton"; di bawah 1 ton tetap kg. */
     public static function beras(float $kg): string
     {
@@ -219,11 +228,11 @@ class AnalitikDw
      *
      * @return array{total: int, menerima: int, belum: int, tanpa_panti: int}
      */
-    public static function cakupan($lokasi): array
+    public static function cakupan($lokasi, array $f = []): array
     {
         $dw = DB::connection('dw');
         $kunci = (clone $lokasi)->pluck('lokasi_key');
-        $menerima = $dw->table('fakta_penyaluran')->whereIn('lokasi_key', $kunci)->distinct()->pluck('lokasi_key');
+        $menerima = OlapDw::waktu($dw->table('fakta_penyaluran as f'), $f)->whereIn('f.lokasi_key', $kunci)->distinct()->pluck('f.lokasi_key');
         $berpanti = $dw->table('dim_yayasan')->where('status_verif', 'verified')->where('is_active', true)->whereIn('lokasi_key', $kunci)->distinct()->pluck('lokasi_key');
         $menerimaSet = $menerima->flip();
         $belum = $berpanti->reject(fn ($k) => isset($menerimaSet[$k]))->count();

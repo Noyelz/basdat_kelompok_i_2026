@@ -60,10 +60,10 @@
         <a href="{{ route('home') }}">← Kembali ke dashboard</a>
     </header>
     <main class="isi">
-        <p class="remah-atas"><a href="{{ route('analitik.peta') }}">Indonesia</a> › {{ $p['nama'] }}</p>
+        <p class="remah-atas"><a href="{{ route('analitik.index') }}">Analitik</a> › <a href="{{ route('analitik.index', ['tab' => 'pemerataan']) }}">Peta Indonesia</a> › {{ $p['nama'] }}</p>
 
         {{-- Peta 3D provinsi: kab/kota diwarnai sudah / belum terjamah. --}}
-        <div id="peta-zakat" data-url="{{ route('analitik.peta.data') }}" data-geo="{{ asset('geo') }}" data-peta="{{ route('analitik.peta') }}"
+        <div id="peta-zakat" data-url="{{ route('analitik.peta.data') }}" data-geo="{{ asset('geo') }}" data-peta="{{ route('analitik.index', ['tab' => 'pemerataan']) }}"
              data-provinsi="{{ $p['nama'] }}" data-status='@json(collect($p['kab'])->pluck('status', 'nama'))'>
             <div id="remah"></div>
             <div id="panggung" role="img" aria-label="Peta {{ $p['nama'] }}: kabupaten/kota yang sudah dan belum menerima zakat"></div>

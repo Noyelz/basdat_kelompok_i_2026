@@ -2,35 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\AnalitikDw;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
 
 /**
- * Peta 3D persebaran zakat. Sementara membaca database website; nanti diganti data warehouse.
+ * Data warna peta 3D (JSON). Peta tampil di tab DW 2 dashboard /analitik.
+ * Sementara masih membaca database website; nanti diganti data warehouse.
  */
 class PetaZakatController extends Controller
 {
-    public function index(): View
-    {
-        $tahun = DB::table('transaksi_zakat')->whereNotNull('paid_at')->pluck('paid_at')
-            ->map(fn ($waktu) => (int) CarbonImmutable::parse($waktu, 'UTC')->timezone('Asia/Jakarta')->year)
-            ->push((int) now('Asia/Jakarta')->year)
-            ->unique()->sortDesc()->values();
-
-        try {
-            $ringkasan = AnalitikDw::nasional();
-        } catch (QueryException) {
-            $ringkasan = null; // zakat_dw belum dibuat atau belum diisi ETL
-        }
-
-        return view('analitik.peta', compact('tahun', 'ringkasan'));
-    }
-
     public function data(Request $request): JsonResponse
     {
         $filter = $request->validate([

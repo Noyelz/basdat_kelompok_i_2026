@@ -424,9 +424,11 @@ function aturFilter() {
 
 async function muat() {
     aturFilter();
+    // Di dashboard /analitik filter waktu dan jenis datang dari remah OLAP halaman (data-filter).
+    const tetap = JSON.parse(akar.dataset.filter || '{}');
     const q = new URLSearchParams();
     for (const nama of ['tahun', 'kuartal', 'bulan', 'hari', 'jenis']) {
-        const v = $(`f-${nama}`)?.value;
+        const v = $(`f-${nama}`)?.value || tetap[nama];
         if (v) q.set(nama, v);
     }
     data = await ambil(`${akar.dataset.url}?${q}`);

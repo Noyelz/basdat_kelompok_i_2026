@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -21,13 +22,16 @@ class PetaZakatTest extends TestCase
     {
         $this->withoutVite();
         $this->seedProvinsi();
+        Artisan::call('migrate', ['--database' => 'dw', '--path' => 'database/migrations/dw', '--force' => true]);
 
-        $this->actingAs($this->akun($role))->get(route('analitik.peta'))->assertOk()->assertSee('id="peta-zakat"', false);
+        $this->actingAs($this->akun($role))->get(route('analitik.index', ['tab' => 'pemerataan']))->assertOk()->assertSee('id="peta-zakat"', false);
+        $this->actingAs($this->akun($role))->get(route('analitik.peta'))->assertRedirect(route('analitik.index', ['tab' => 'pemerataan']));
         $this->actingAs($this->akun($role))->getJson(route('analitik.peta.data'))->assertOk();
     }
 
     public function test_muzakki_cannot_see_the_map_or_its_data(): void
     {
+        $this->actingAs($this->akun('pemberi'))->get(route('analitik.index'))->assertForbidden();
         $this->actingAs($this->akun('pemberi'))->get(route('analitik.peta'))->assertForbidden();
         $this->actingAs($this->akun('pemberi'))->get(route('analitik.peta.data'))->assertForbidden();
     }

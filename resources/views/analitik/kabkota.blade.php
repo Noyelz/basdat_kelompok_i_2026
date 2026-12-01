@@ -25,7 +25,7 @@
         <a href="{{ route('home') }}">← Kembali ke dashboard</a>
     </header>
     <main class="isi">
-        <p class="remah-atas"><a href="{{ route('analitik.peta') }}">Indonesia</a> › <a href="{{ route('analitik.provinsi', $slug) }}">{{ $k['provinsi'] }}</a> › {{ $k['nama'] }}</p>
+        <p class="remah-atas"><a href="{{ route('analitik.index') }}">Analitik</a> › <a href="{{ route('analitik.index', ['tab' => 'pemerataan']) }}">Peta Indonesia</a> › <a href="{{ route('analitik.provinsi', $slug) }}">{{ $k['provinsi'] }}</a> › {{ $k['nama'] }}</p>
 
         {{-- Peta 3D: hanya kabupaten/kota ini yang disorot. --}}
         <div id="peta-zakat" data-url="{{ route('analitik.peta.data') }}" data-geo="{{ asset('geo') }}" data-peta="{{ route('analitik.provinsi', $slug) }}"
