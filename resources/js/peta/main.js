@@ -24,12 +24,19 @@ const GESER = {
     'Jawa Tengah': [0, 0.7], 'Jawa Timur': [0.5, 0.2], 'Kepulauan Riau': [0.6, 0.4], 'Gorontalo': [0, 0.8], 'Sulawesi Barat': [-0.8, 0],
 };
 
+// Mode provinsi: halaman analisis satu provinsi membuka peta langsung di provinsi itu.
+const modeProvinsi = akar.dataset.provinsi || null;
+const modeKab = akar.dataset.kab || null; // halaman kab/kota: hanya wilayah ini yang disorot
+const statusKab = modeProvinsi ? JSON.parse(akar.dataset.status || '{}') : null;
+const STATUS = { menerima: ['#325c1c', 'Sudah menerima zakat (klik untuk melihat pantinya)'], belum: ['#d7d3c4', 'Belum menerima'] };
+const statusDari = (nama) => (statusKab?.[nama] === 'menerima' ? 'menerima' : 'belum');
+
 let geoNasional = [];
 let data = { provinsi: {}, kabkota: {} };
 let pilihan = null; // nama provinsi yang sedang dibuka
 const cacheKab = {};
 
-const dasar = () => $('f-warna').value; // 'uang' | 'beras'
+const dasar = () => $('f-warna')?.value || 'uang'; // 'uang' | 'beras'
 const nilaiProvinsi = (nama) => data.provinsi[nama]?.[dasar()] || 0;
 const terbesar = () => Math.max(0, ...Object.keys(data.provinsi).map(nilaiProvinsi));
 const wilayah = (prov, kab) => data.kabkota[prov]?.[kab] || { panti: 0, mustahik: 0, uang: 0, uang_tersalur: 0, beras: 0, beras_tersalur: 0, kategori_uang: 'tanpa_panti', kategori_beras: 'tanpa_panti', indeks_uang: 0, indeks_beras: 0 };
@@ -76,21 +83,35 @@ function tulisPanel(namaKab = []) {
             + daftar(`Belum ada panti (${tanpa.length})`, tanpa.slice(0, 8).map(([n]) => aman(n)))
             + `<p class="redup">Gudang beras: ${aman(d.ibu_kota)} · ${angka(d.panti)} panti · ${angka(d.mustahik)} penerima</p>`;
     }
-    $('panel').innerHTML = html;
+    if ($('panel')) $('panel').innerHTML = html;
 }
 
 function tulisLegenda() {
     const kotak = (warna, teks, kelas = '') => `<span><i class="${kelas}" style="background-color:${warna}"></i>${teks}</span>`;
+    if (modeKab) {
+        $('legenda').innerHTML = '';
+        return;
+    }
+    if (modeProvinsi) {
+        $('legenda').innerHTML = Object.values(STATUS).map(([w, t]) => kotak(w, t)).join('');
+        return;
+    }
     $('legenda').innerHTML = pilihan
         ? Object.entries(KATEGORI).map(([k, [w, t]]) => kotak(w, t, k === 'tanpa_panti' ? 'arsir' : '')).join('') + '<small>Indeks = penerimaan per penerima dibanding rata-rata provinsi.</small>'
         : SKALA_NASIONAL.map(([, w, t]) => kotak(w, t)).join('') + kotak(KOSONG, 'Belum menerima') + '<small>Warna menurut jumlah yang diterima provinsi.</small>';
     $('remah').innerHTML = pilihan ? `<button type="button" id="kembali">← Indonesia</button> › <b>${aman(pilihan)}</b>` : '<b>Indonesia</b> · klik provinsi atau tokohnya';
-    $('kembali')?.addEventListener('click', () => buka(null));
+    $('kembali')?.addEventListener('click', () => (modeProvinsi ? (location.href = akar.dataset.peta) : buka(null)));
 }
 
 const tipProvinsi = (nama) => `<b>${aman(nama)}</b><br><small>${aman(BAJU[nama]?.[0] || '')}</small><br>${data.provinsi[nama] ? ringkas(data.provinsi[nama]) : ''}`;
 function tipKab(nama) {
     const w = wilayah(pilihan, nama);
+    if (statusKab) {
+        if (modeKab && nama !== modeKab) return `<b>${aman(nama)}</b>`;
+        const s = statusDari(nama);
+        if (modeKab) return `<b>${aman(nama)}</b><br>${angka(w.panti)} panti mitra`;
+        return `<b>${aman(nama)}</b><br>${s === 'menerima' ? 'Sudah menerima zakat' : 'Belum menerima'}<br><small>${angka(w.panti)} panti mitra${s === 'menerima' ? ' · klik untuk rincian' : ''}</small>`;
+    }
     const kategori = KATEGORI[w[`kategori_${dasar()}`]][1];
     return `<b>${aman(nama)}</b><br>${kategori}${w[`indeks_${dasar()}`] ? ` · indeks ${w[`indeks_${dasar()}`]}` : ''}<br>${ringkas(w)}<br><small>${angka(w.panti)} panti · ${angka(w.mustahik)} penerima</small>`;
 }
@@ -185,10 +206,11 @@ function buatTokoh(provinsi, diNasional = true) {
     return sprite;
 }
 
-function arahkanKamera(pusat, jarak, lama = 800) {
+function arahkanKamera(pusat, jarak, lama = 800, tegak = false) {
     const dariT = kontrol.target.clone();
     const dariP = kamera.position.clone();
-    const keP = pusat.clone().add(new THREE.Vector3(0, jarak * 0.78, jarak * 0.63));
+    // tegak: dilihat hampir dari atas, agar dinding wilayah sekitar tidak menutupi wilayah kecil.
+    const keP = pusat.clone().add(tegak ? new THREE.Vector3(0, jarak * 0.97, jarak * 0.25) : new THREE.Vector3(0, jarak * 0.78, jarak * 0.63));
     gerak(lama, (p) => {
         kontrol.target.lerpVectors(dariT, pusat, p);
         kamera.position.lerpVectors(dariP, keP, p);
@@ -207,7 +229,7 @@ function mulai3D() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     panggung.appendChild(renderer.domElement);
     kontrol = new OrbitControls(kamera, renderer.domElement);
-    Object.assign(kontrol, { minPolarAngle: 0.15, maxPolarAngle: 1.15, minAzimuthAngle: -0.45, maxAzimuthAngle: 0.45, minDistance: 3, maxDistance: 90, screenSpacePanning: false });
+    Object.assign(kontrol, { minPolarAngle: 0.15, maxPolarAngle: 1.15, minAzimuthAngle: -0.45, maxAzimuthAngle: 0.45, minDistance: modeKab ? 0.4 : 3, maxDistance: 90, screenSpacePanning: false });
     kontrol.addEventListener('change', gambar);
     scene.add(new THREE.HemisphereLight('#ffffff', '#b9c4a8', 2.2));
     const matahari = new THREE.DirectionalLight('#fff3d2', 1.1);
@@ -235,7 +257,8 @@ function mulai3D() {
     renderer.domElement.addEventListener('pointerdown', (e) => { tekan = [e.clientX, e.clientY]; });
     renderer.domElement.addEventListener('pointermove', (e) => {
         const h = kena(e);
-        renderer.domElement.style.cursor = h ? 'pointer' : 'grab';
+        const bisaKlik = h && (h.jenis === 'provinsi' || (modeProvinsi && !modeKab && statusDari(h.nama) === 'menerima'));
+        renderer.domElement.style.cursor = bisaKlik ? 'pointer' : 'grab';
         tampilTip(e, h ? (h.jenis === 'provinsi' ? tipProvinsi(h.nama) : tipKab(h.nama)) : '');
     });
     renderer.domElement.addEventListener('pointerleave', () => { tip.hidden = true; });
@@ -243,7 +266,8 @@ function mulai3D() {
         // Geser peta tidak dianggap klik.
         if (!tekan || Math.hypot(e.clientX - tekan[0], e.clientY - tekan[1]) > 5) return;
         const h = kena(e);
-        if (h?.jenis === 'provinsi') buka(h.nama);
+        if (h?.jenis === 'provinsi') keHalamanProvinsi(h.nama);
+        else if (h?.jenis === 'kab') keHalamanKab(h.nama);
     });
 
     const ukur = () => {
@@ -276,13 +300,37 @@ function warnai() {
     }
     grupKab?.children.forEach((g) => {
         if (!g.userData.nama) return;
-        const kategori = wilayah(pilihan, g.userData.nama)[`kategori_${dasar()}`];
         const m = g.userData.atas;
+        if (statusKab) {
+            m.map = null;
+            m.color.set(modeKab && g.userData.nama !== modeKab ? '#ece9dd' : STATUS[statusDari(g.userData.nama)][0]);
+            m.needsUpdate = true;
+            return;
+        }
+        const kategori = wilayah(pilihan, g.userData.nama)[`kategori_${dasar()}`];
         m.map = kategori === 'tanpa_panti' ? teksturArsir : null;
         m.color.set(kategori === 'tanpa_panti' ? '#ffffff' : KATEGORI[kategori][0]);
         m.needsUpdate = true;
     });
     gambar();
+}
+
+// Pindah halaman dengan peta memudar singkat (tanpa animasi kamera yang membuat peta seperti melebar).
+function pergiKe(alamat) {
+    panggung.classList.add('pergi');
+    setTimeout(() => { location.href = alamat; }, renderer ? 180 : 0);
+}
+
+// Klik provinsi di peta Indonesia: buka halaman analisis provinsinya.
+function keHalamanProvinsi(nama) {
+    if (modeProvinsi || !akar.dataset.halaman) return buka(nama);
+    pergiKe(`${akar.dataset.halaman}/${slug(nama)}`);
+}
+
+// Klik kab/kota hijau di halaman provinsi: buka halaman pantinya.
+function keHalamanKab(nama) {
+    if (!modeProvinsi || modeKab || statusDari(nama) !== 'menerima') return;
+    pergiKe(`${location.pathname.replace(/\/$/, '')}/${slug(nama)}`);
 }
 
 async function buka(nama) {
@@ -308,14 +356,17 @@ async function buka(nama) {
     scene.add(grupKab);
     warnai();
 
-    const kotak = new THREE.Box3().setFromObject(grupKab);
+    const sorot = modeKab && grupKab.children.find((g) => g.userData.nama === modeKab);
+    const kotak = new THREE.Box3().setFromObject(sorot || grupKab);
     const ukuran = kotak.getSize(new THREE.Vector3());
     const pusat = kotak.getCenter(new THREE.Vector3());
 
     // Penanda gudang di ibu kota provinsi, beserta tokoh daerahnya.
-    const ibu = kab.find((k) => k.nama === data.provinsi[nama].ibu_kota);
+    // Di halaman kab/kota tokoh berdiri di kab/kota itu; penanda gudang hanya bila kab/kota itu ibu kota.
+    const ibuKota = kab.find((k) => k.nama === data.provinsi[nama].ibu_kota);
+    const ibu = modeKab ? kab.find((k) => k.nama === modeKab) : ibuKota;
     if (ibu) {
-        const skala = Math.max(ukuran.x, ukuran.z) / 12;
+        const skala = Math.max(ukuran.x, ukuran.z) / (modeKab ? 5 : 12);
         const pin = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 16), new THREE.MeshLambertMaterial({ color: '#c47c00' }));
         pin.rotation.x = Math.PI;
         pin.scale.setScalar(skala);
@@ -325,11 +376,13 @@ async function buka(nama) {
         tokoh.userData = {};
         tokoh.scale.multiplyScalar(skala);
         tokoh.position.set(px(ibu.pusat[0]) + 0.45 * skala, 0.55, -py(ibu.pusat[1]));
-        grupKab.add(pin, tokoh);
+        grupKab.add(tokoh);
+        if (ibu === ibuKota) grupKab.add(pin);
     }
     // Provinsi terangkat dari peta.
-    gerak(900, (p) => { if (grupKab) grupKab.position.y = p * 0.8; });
-    arahkanKamera(pusat.setY(0.8), jarakUntuk(ukuran.x + 1, ukuran.z + 1));
+    gerak(modeProvinsi ? 1 : 900, (p) => { if (grupKab) grupKab.position.y = p * 0.8; });
+    // Di halaman provinsi kamera langsung di posisi dekat (animasi sudah terjadi di peta Indonesia).
+    arahkanKamera(pusat.setY(modeKab ? 1.3 : 0.8), jarakUntuk(ukuran.x + (modeKab ? 0.4 : 1), ukuran.z + (modeKab ? 0.4 : 1)), modeProvinsi ? 1 : 800, Boolean(modeKab));
 }
 
 /* ---------- Cadangan 2D (tanpa WebGL) ---------- */
@@ -346,12 +399,14 @@ function gambar2D() {
     panggung.querySelectorAll('path').forEach((p) => {
         p.addEventListener('mousemove', (e) => tampilTip(e, pilihan ? tipKab(p.dataset.nama) : tipProvinsi(p.dataset.nama)));
         p.addEventListener('mouseleave', () => { tip.hidden = true; });
-        if (!pilihan) p.addEventListener('click', () => buka(p.dataset.nama));
+        if (!pilihan) p.addEventListener('click', () => keHalamanProvinsi(p.dataset.nama));
+        else p.addEventListener('click', () => keHalamanKab(p.dataset.nama));
     });
 }
 
 /* ---------- Filter waktu (drill-down) ---------- */
 function aturFilter() {
+    if (!$('f-tahun')) return;
     const tahun = $('f-tahun').value;
     const kuartal = $('f-kuartal');
     const bulan = $('f-bulan');
@@ -368,9 +423,11 @@ function aturFilter() {
 
 async function muat() {
     aturFilter();
+    // Di dashboard /analitik filter waktu dan jenis datang dari remah OLAP halaman (data-filter).
+    const tetap = JSON.parse(akar.dataset.filter || '{}');
     const q = new URLSearchParams();
-    for (const nama of ['tahun', 'kuartal', 'bulan', 'hari', 'jenis']) {
-        const v = $(`f-${nama}`).value;
+    for (const nama of ['tahun', 'kuartal', 'bulan', 'hari', 'jenis', 'dari', 'sampai', 'ramadan']) {
+        const v = $(`f-${nama}`)?.value || tetap[nama];
         if (v) q.set(nama, v);
     }
     data = await ambil(`${akar.dataset.url}?${q}`);
@@ -384,11 +441,12 @@ async function muat() {
         geoNasional = await ambil(`${akar.dataset.geo}/provinsi.json`);
         if (renderer) mulai3D();
         await muat();
+        if (modeProvinsi) await buka(modeProvinsi);
         for (const el of akar.querySelectorAll('select')) el.addEventListener('change', () => muat().catch(galat));
     } catch (e) {
         galat(e);
     }
 })();
 function galat(e) {
-    $('panel').innerHTML = `<p class="artinya">Peta gagal dimuat: ${aman(e.message)}. Muat ulang halaman.</p>`;
+    ($('panel') || $('remah')).innerHTML = `<p class="artinya">Peta gagal dimuat: ${aman(e.message)}. Muat ulang halaman.</p>`;
 }
