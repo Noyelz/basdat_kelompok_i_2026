@@ -136,7 +136,8 @@
                     <button type="button" data-pilih="maal" aria-pressed="false">Maal (Rp)</button>
                 </div>
             </div>
-            <svg viewBox="0 0 {{ $W }} {{ $H }}" role="img" aria-label="Zakat per bulan">
+            <div class="garis-wadah">
+            <svg viewBox="0 0 {{ $W }} {{ $H }}" role="img" aria-label="Zakat per bulan" class="garis-svg">
                 @foreach ($ramadan as [$x1, $x2])
                     <rect class="ramadan" x="{{ round($x1, 1) }}" y="{{ $atas }}" width="{{ round($x2 - $x1, 1) }}" height="{{ $H - $atas - $bawah }}"/>
                 @endforeach
@@ -157,12 +158,20 @@
                         <polyline fill="none" stroke="{{ $jenis === 'fitrah' ? '#325c1c' : '#c8921a' }}" stroke-width="2.2" stroke-linejoin="round"
                                   points="{{ collect($s['titik'])->map(fn ($t) => round($t[0], 1).','.round($t[1], 1))->implode(' ') }}"/>
                         @foreach ($s['titik'] as [$tx, $ty, $v, $b])
-                            <circle cx="{{ round($tx, 1) }}" cy="{{ round($ty, 1) }}" r="{{ $v > 0 ? 3 : 1.5 }}" fill="{{ $jenis === 'fitrah' ? '#325c1c' : '#c8921a' }}"><title>{{ $namaBulan($b) }}: {{ $fmt[$jenis]($v) }}</title></circle>
+                            <circle cx="{{ round($tx, 1) }}" cy="{{ round($ty, 1) }}" r="{{ $v > 0 ? 3 : 1.5 }}" fill="{{ $jenis === 'fitrah' ? '#325c1c' : '#c8921a' }}" data-bulan="{{ $namaBulan($b) }}" data-nilai="{{ $fmt[$jenis]($v) }}"/>
                         @endforeach
                     </g>
                 @endforeach
+                {{-- Pemandu kursor: garis vertikal dan titik yang disorot --}}
+                <g class="pemandu" hidden>
+                    <line y1="{{ $atas }}" y2="{{ $H - $bawah }}" stroke="#263b20" stroke-width="1" stroke-dasharray="3 3"/>
+                    <circle r="5.5" fill="#fff" stroke-width="2.5"/>
+                </g>
+                <rect class="tangkap" x="{{ $kiri }}" y="0" width="{{ $W - $kiri - $kanan }}" height="{{ $H - $bawah }}" fill="transparent"/>
             </svg>
-            <p class="ket"><i></i>Ramadan</p>
+            <div class="garis-tip" hidden></div>
+            </div>
+            <p class="ket"><i></i>Ramadan · arahkan kursor ke grafik untuk melihat angka tiap bulan</p>
         </section>
 
         {{-- Per tahun --}}
@@ -194,6 +203,37 @@
     </main>
     <div id="tip" hidden></div>
     <script>
+        // Kursor di diagram garis: garis vertikal di bulan terdekat, beserta nama bulan dan angkanya.
+        document.querySelectorAll('.garis-wadah').forEach((wadah) => {
+            const svg = wadah.querySelector('svg');
+            const pemandu = svg.querySelector('.pemandu');
+            const garis = pemandu.querySelector('line');
+            const titik = pemandu.querySelector('circle');
+            const tip = wadah.querySelector('.garis-tip');
+            const bagian = wadah.closest('[data-tampil]');
+            const sembunyi = () => { pemandu.setAttribute('hidden', ''); tip.hidden = true; };
+            svg.addEventListener('mouseleave', sembunyi);
+            svg.addEventListener('mousemove', (e) => {
+                const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+                const lingkaran = [...svg.querySelectorAll(`.hanya-${bagian.dataset.tampil} circle[data-bulan]`)];
+                if (!lingkaran.length) return sembunyi();
+                const c = lingkaran.reduce((a, b) => (Math.abs(b.cx.baseVal.value - pt.x) < Math.abs(a.cx.baseVal.value - pt.x) ? b : a));
+                const x = c.cx.baseVal.value;
+                const y = c.cy.baseVal.value;
+                garis.setAttribute('x1', x); garis.setAttribute('x2', x);
+                titik.setAttribute('cx', x); titik.setAttribute('cy', y);
+                titik.setAttribute('stroke', c.getAttribute('fill'));
+                pemandu.removeAttribute('hidden');
+                tip.innerHTML = `<small>${c.dataset.bulan}</small><b>${c.dataset.nilai}</b>`;
+                tip.hidden = false;
+                const kotak = svg.getBoundingClientRect();
+                const skala = kotak.width / svg.viewBox.baseVal.width;
+                const kiri = x * skala;
+                tip.style.left = `${Math.min(Math.max(kiri, 60), kotak.width - 60)}px`;
+                tip.style.top = `${Math.max(0, y * skala - 58)}px`;
+            });
+        });
+
         // Saklar Fitrah / Maal per bagian.
         document.querySelectorAll('[data-tampil]').forEach((bagian) => {
             bagian.querySelectorAll('[data-pilih]').forEach((tombol) => tombol.addEventListener('click', () => {
