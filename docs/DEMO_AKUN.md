@@ -14,7 +14,12 @@ Jalankan berurutan di folder proyek:
 php artisan migrate
 php artisan db:seed --class=OperationalSeeder
 php artisan db:seed --class=DemoAkunSeeder
+php artisan db:seed --class=DemoTransaksiSeeder
 ```
+
+`DemoTransaksiSeeder` mengisi sekitar 1.500 transaksi Januari 2024 – November 2026 (fitrah menumpuk di Ramadan, maal sepanjang tahun, setiap provinsi kebagian), stok beras di 38 gudang, harga emas bulanan, serta pengiriman, bukti, dan penyalurannya. Hasilnya selalu sama di setiap laptop. Semua kodenya berawalan `DEMO-`.
+
+Untuk mengulang dari awal: `php artisan app:demo-reset --force`, lalu jalankan `DemoTransaksiSeeder` lagi. Reset hanya menghapus transaksi, stok, dan harga emas demo; akun dan panti tetap ada.
 
 ## Panitia (3 akun)
 
