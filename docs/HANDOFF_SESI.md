@@ -1,6 +1,6 @@
 # Serah terima sesi: Portal Zakat (UAS Basis Data)
 
-Diperbarui 12 Desember 2026 (setelah peta 3D dipoles). Baca file ini dulu, lalu cek git status dan database sebelum mengubah apa pun.
+Diperbarui 13 Desember 2026 (setelah bingkai peta kepulauan, rumus indeks disatukan, DW_PANDUAN, dan push ke fork). Baca file ini dulu, lalu cek git status dan database sebelum mengubah apa pun.
 
 ## 1. Proyek
 
@@ -8,7 +8,7 @@ Diperbarui 12 Desember 2026 (setelah peta 3D dipoles). Baca file ini dulu, lalu 
 - Pengguna: Aril Satrio (GitHub `satrio-lakers`). Pakai bahasa Indonesia yang santai dan tidak bertele-tele.
 - Repo kelompok: `origin` = `Noyelz/basdat_kelompok_i_2026` (publik; Aril tidak bisa push langsung). Fork: `fork` = `satrio-lakers/basdat_kelompok_i_2026`. Alurnya push ke fork lalu buka Pull Request.
 - `gh` CLI tidak terpasang. Status PR dicek lewat API publik GitHub (`https://api.github.com/repos/Noyelz/basdat_kelompok_i_2026/pulls/3`).
-- Dokumen: `PANDUAN_LENGKAP_PORTAL_ZAKAT.md`, `!wajib_baca.md`, `docs/DEMO_AKUN.md`, `docs/TOKOH_BAJU_ADAT.md`, `docs/PROMPT_SESI_BARU.md` (prompt untuk sesi berikutnya), rancangan di `docs/superpowers/specs/`, rencana di `docs/superpowers/plans/`.
+- Dokumen: `PANDUAN_LENGKAP_PORTAL_ZAKAT.md`, `!wajib_baca.md`, `docs/DW_PANDUAN.md` (DW untuk tim dan ujian), `docs/DEMO_AKUN.md`, `docs/TOKOH_BAJU_ADAT.md`, `docs/PROMPT_SESI_BARU.md` (prompt untuk sesi berikutnya), rancangan di `docs/superpowers/specs/`, rencana di `docs/superpowers/plans/`.
 
 ## 2. Aturan kerja
 
@@ -20,14 +20,14 @@ Diperbarui 12 Desember 2026 (setelah peta 3D dipoles). Baca file ini dulu, lalu 
 - MySQL Laragon: `C:\laragon\bin\mysql\mysql-8.0.30-winx64\bin\mysql.exe -uroot` (tanpa kata sandi).
 - Backup database ke `D:\semester 5\basdat\backup_db\` sebelum migration atau perubahan data. Ini termasuk menekan tombol "Perbarui data", karena tombol itu mengisi ulang `zakat_dw`.
 - Gaya dashboard: seperti dashboard BI profesional. Filter berupa dropdown sebaris, fitur dalam kartu, dan tanpa teks penjelasan teori di layar (teori masuk dokumen/naskah demo). Aril tidak suka tampilan "AI slop". Kalau ragu, minta screenshot referensi.
-- Test: `artisan test` (**137 lulus**, 12 Des 2026), `node --test tests/js/kalkulator-maal.test.cjs`, dan `npm run build` setelah mengubah `resources/js/peta/`.
+- Test: `artisan test` (**141 lulus**, 12 Des 2026), `node --test tests/js/kalkulator-maal.test.cjs`, dan `npm run build` setelah mengubah `resources/js/peta/`.
 
-## 3. Keadaan git (12 Desember 2026)
+## 3. Keadaan git (13 Desember 2026)
 
 - `origin/main` = `5209507` (merge PR #2).
-- Branch aktif `fitur-dw`: 25 commit di atas `origin/main`.
-- `fork/fitur-dw` masih di `97b3b45`. **12 commit terbaru belum di-push** (tombol Perbarui data, rombakan tab pemerataan, revisi dashboard, peta 3D `86fefdb`, dokumen), jadi belum masuk PR #3. Push hanya kalau Aril minta, dan selalu ke remote `fork` (`git push fork fitur-dw`), bukan `origin`.
-- PR #3 (`fitur-dw` → `Noyelz/main`) masih open, belum di-merge, tanpa konflik, dan belum ada komentar atau review dari tim.
+- Branch aktif `fitur-dw`. Semua kerja sampai `1a7ee7f` sudah di-push ke `fork/fitur-dw` (13 Des 2026) dan masuk PR #3 (29 commit). Commit dokumen sesudahnya mungkin belum di-push; cek `git status -sb`. Push hanya kalau Aril minta, dan selalu ke remote `fork` (`git push fork fitur-dw`), bukan `origin`.
+- PR #3 (`fitur-dw` → `Noyelz/main`) masih open, `mergeable = clean` (tanpa konflik), belum ada komentar atau review dari tim. Deskripsi PR sudah diperbarui Aril (fitur baru, dokumen, cara mencoba, 141 test).
+- Data demo tidak perlu dikirim ke tim: seeder deterministik (`DemoTransaksiSeeder::SEED`), jadi langkah di `docs/DEMO_AKUN.md` menghasilkan isi yang sama di setiap laptop. Jangan masukkan dump SQL ke git (ada hash kata sandi admin).
 - Branch lama (`cadangan-main-lama`, `cadangan-sebelum-bersih`, `fase7-peta-3d`, `perbaikan-maal`, `fase4-data-demo`, `fitur-peta`) jangan di-push. Boleh dihapus kalau Aril setuju.
 
 ## 4. Database lokal
@@ -66,8 +66,9 @@ Diperbarui 12 Desember 2026 (setelah peta 3D dipoles). Baca file ini dulu, lalu 
 ## 6. Belum selesai
 
 - Masukan Aril atas peta 3D yang sudah dipoles (bagian 8): ukuran tokoh, tebal keping, kecepatan kamera, dan sebagainya.
-- Push commit terbaru ke `fork/fitur-dw` supaya PR #3 ikut terupdate. Tunggu izin Aril.
-- Perbaikan dari hasil evaluasi tim atas PR #3 (belum ada komentar).
+- Perbaikan dari hasil evaluasi tim atas PR #3 (belum ada komentar). Tim juga diminta mengecek `docs/TOKOH_BAJU_ADAT.md`.
+- Naskah demo di `docs/DW_PANDUAN.md` bagian 7 belum dicoba dari awal sampai akhir.
+- Opsional: bingkai Kepri masih agak lebar karena Kab. Bintan memuat Kepulauan Tambelan (lihat bagian 8).
 
 ## 7. Catatan kecil yang ditunda
 
@@ -81,7 +82,7 @@ Diperbarui 12 Desember 2026 (setelah peta 3D dipoles). Baca file ini dulu, lalu 
 - Sesi di perangkat lain tidak keluar setelah reset kata sandi.
 - Seeder operasional dan migration metode pembayaran tidak atomik.
 
-## 8. Peta 3D (selesai 12 Desember 2026, belum di-push)
+## 8. Peta 3D (selesai 12 Desember 2026, sudah di-push)
 
 **Riwayat:** di `e10d754` peta 3D diganti SVG datar, dan Aril menilainya jelek. Tiga gaya alternatif (prisma ekstrusi, keramik, kolom) juga ditolak. Aril memilih diorama lama dari `f134720` (keping provinsi + tokoh baju adat), lalu minta dipoles. Jangan ganti gayanya tanpa mockup.
 
