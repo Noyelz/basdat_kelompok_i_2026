@@ -4,7 +4,6 @@
 <div class="row justify-content-center"><div class="col-lg-8">
     <h1 class="h3 mb-3">Pesanan {{ $pesanan->kode_transaksi }}</h1>
     @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-    <div class="alert alert-warning"><strong>Simulasi: tidak ada uang yang ditransfer.</strong> Konfirmasi hanya mencatat pesanan; pengiriman diproses terpisah oleh panitia.</div>
     @if ($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     <div class="card border-0 shadow-sm mb-4"><div class="card-body">
         <p>Tujuan: <strong>{{ $pesanan->nama_panti }}</strong></p>

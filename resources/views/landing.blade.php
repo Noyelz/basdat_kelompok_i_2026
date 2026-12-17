@@ -51,6 +51,7 @@
             background-size: cover;
             background-position: center center;
             background-repeat: no-repeat;
+            grid-template-columns: 1fr;
             width: 100vw;
             margin-left: calc(50% - 50vw);
             padding-left: max(24px, calc((100vw - 1200px) / 2));
@@ -115,28 +116,27 @@
 
         <section class="landing-section" aria-labelledby="dampak-title">
             <div class="landing-heading">
-                <div><h2 id="dampak-title">Dampak yang tercatat</h2></div>
-                <p>Akumulasi penyaluran yang tercatat dari seluruh periode. “Selesai” berarti panitia dan panti sudah mengunggah bukti yang cocok.</p>
+                <div><h2 id="dampak-title">Dampak</h2></div>
+                <p>“Disalurkan” berarti panitia dan panti sudah mengunggah bukti penyaluran</p>
             </div>
             <div class="landing-grid landing-grid-three">
                 <div class="landing-stat"><strong>{{ number_format($jumlahPanti, 0, ',', '.') }}</strong><span>Panti terverifikasi aktif</span></div>
-                <div class="landing-stat"><strong>{{ number_format((float) ($selesai->fitrah_kg ?? 0), 2, ',', '.') }} kg</strong><span>Beras fitrah selesai disalurkan</span></div>
-                <div class="landing-stat"><strong>Rp{{ number_format((float) ($selesai->maal_rupiah ?? 0), 0, ',', '.') }}</strong><span>Maal selesai disalurkan</span></div>
+                <div class="landing-stat"><strong>{{ number_format((float) ($selesai->fitrah_kg ?? 0), 2, ',', '.') }} kg</strong><span>Beras fitrah disalurkan</span></div>
+                <div class="landing-stat"><strong>Rp{{ number_format((float) ($selesai->maal_rupiah ?? 0), 0, ',', '.') }}</strong><span>Maal disalurkan</span></div>
             </div>
-            <p class="landing-small" style="margin-top: 1rem;">Data simulasi untuk keperluan tugas kuliah.</p>
         </section>
 
         <section id="cara-kerja" class="landing-section" aria-labelledby="cara-kerja-title">
             <div class="landing-heading"><div><h2 id="cara-kerja-title">Cara kerja</h2></div></div>
             <div class="landing-grid landing-grid-three">
                 <article class="landing-card"><span class="landing-step">01</span><h3>Hitung & pilih</h3><span>Hitung kebutuhan fitrah atau kewajiban maal per pemilik harta, lalu pilih panti yang terverifikasi.</span></article>
-                <article class="landing-card"><span class="landing-step">02</span><h3>Tinjau rincian</h3><span>Periksa jumlah beras atau maal dan rincian biaya, lalu buka QR untuk mencatat konfirmasi pesanan.</span></article>
-                <article class="landing-card"><span class="landing-step">03</span><h3>Ikuti penyaluran</h3><span>Panitia mengalokasikan pesanan secara terpisah. Status selesai dicatat setelah bukti panitia dan panti sesuai.</span></article>
+                <article class="landing-card"><span class="landing-step">02</span><h3>Periksa</h3><span>Periksa jumlah beras atau maal dan rincian biaya, lalu buka QR untuk mencatat konfirmasi pesanan.</span></article>
+                <article class="landing-card"><span class="landing-step">03</span><h3>Penyaluran</h3><span>Panitia mengalokasikan pesanan secara terpisah. Status selesai dicatat setelah bukti panitia dan panti sesuai.</span></article>
             </div>
         </section>
 
         <section id="mitra" class="landing-section" aria-labelledby="mitra-title">
-            <div class="landing-heading"><div><h2 id="mitra-title">Panti yang aktif</h2></div><p>Hanya informasi umum yang ditampilkan. Data anak dan rekening tetap privat.</p></div>
+            <div class="landing-heading"><div><h2 id="mitra-title">Panti yang aktif</h2></div></div>
             <div class="landing-grid landing-grid-three">
                 @forelse ($panti as $item)
                     <article class="landing-card">
@@ -175,7 +175,6 @@
 
         <section class="landing-section landing-info" aria-labelledby="tentang-title">
             <div><h2 id="tentang-title">Yang perlu diketahui</h2><p>{{ $konten['landing_tentang'] }}</p></div>
-            <div><h2>{{ $konten['landing_faq_judul'] }}</h2><p>{{ $konten['landing_faq_jawaban'] }}</p></div>
         </section>
     </main>
     <footer class="landing-footer">Portal Zakat</footer>

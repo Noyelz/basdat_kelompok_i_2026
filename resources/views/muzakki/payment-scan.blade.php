@@ -13,7 +13,6 @@
         <section class="app-card" style="padding: 1.5rem;">
             <h1 class="app-card-title">Konfirmasi pembayaran</h1>
             <p>Halaman ini dapat dibuka dari ponsel tanpa login.</p>
-            <p><strong>Simulasi: tidak ada uang yang ditransfer.</strong></p>
 
             @if (session('success'))
                 <div class="app-alert app-alert-success">{{ session('success') }}</div>

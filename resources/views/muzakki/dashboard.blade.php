@@ -366,8 +366,8 @@
     @endforelse
 </div></section>
 
-<h3 class="h5">Dampak panti terverifikasi</h3>
-<p class="text-muted">Data seluruh periode. Urutan memakai bantuan terkumpul per penerima layak yang tercatat panitia, sehingga ukuran panti ikut diperhitungkan. Panti tanpa jumlah penerima terverifikasi belum masuk peringkat. Fitrah dalam kg, maal dalam Rupiah. “Selesai” berarti ada foto panitia dan PJ dengan jumlah cocok; identitas donor tidak ditampilkan.</p>
+<h3 class="h5">Panti terverifikasi</h3>
+<p class="text-muted">Menampilkan data seluruh periode berdasarkan rata-rata bantuan per penerima layak di tiap panti. Zakat fitrah dihitung dalam kg dan zakat maal dalam rupiah, sedangkan status selesai dicatat setelah bukti penyaluran dari panitia dan pihak panti sesuai. Identitas muzakki tetap dirahasiakan.</p>
 <div class="row g-3">
     @foreach ([['judul' => 'Fitrah per penerima tertinggi', 'data' => $pantiFitrah, 'jenis' => 'fitrah'], ['judul' => 'Fitrah per penerima terendah', 'data' => $pantiFitrahRendah, 'jenis' => 'fitrah'], ['judul' => 'Maal per penerima tertinggi', 'data' => $pantiMaal, 'jenis' => 'maal'], ['judul' => 'Maal per penerima terendah', 'data' => $pantiMaalRendah, 'jenis' => 'maal'], ['judul' => 'Di provinsi Anda · fitrah per penerima terendah', 'data' => $pantiSekitar, 'jenis' => 'fitrah']] as $kelompok)
         <div class="col-lg-6"><section class="card border-0 shadow-sm h-100 impact-card impact-card-{{ $loop->index + 1 }}"><div class="card-body impact-card-body">

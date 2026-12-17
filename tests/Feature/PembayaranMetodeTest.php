@@ -195,7 +195,7 @@ class PembayaranMetodeTest extends TestCase
 
         $this->actingAs($muzakki)->get(route('muzakki.payment.show', $id))
             ->assertOk()
-            ->assertSee('Simulasi: tidak ada uang yang ditransfer')
+            ->assertDontSee('Simulasi: tidak ada uang yang ditransfer')
             ->assertSee('QRIS')
             ->assertSee('Transfer Bank (Virtual Account)')
             ->assertSee('E-Wallet')
@@ -249,7 +249,7 @@ class PembayaranMetodeTest extends TestCase
         $this->actingAs($muzakki)->post(route('muzakki.payment.method', $id), ['metode' => 'EW_DANA']);
 
         $this->get(route('muzakki.payment.scan', $token))
-            ->assertSee('Simulasi: tidak ada uang yang ditransfer')
+            ->assertDontSee('Simulasi: tidak ada uang yang ditransfer')
             ->assertSee('Metode: DANA')
             ->assertSee('Saya sudah bayar (simulasi)');
     }
