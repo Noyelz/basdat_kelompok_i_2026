@@ -15,7 +15,6 @@
         'sangat_kurang' => ['Jauh kurang', '1–24', '#a5662e', '#fff'],
         'belum_tersentuh' => ['Belum dapat', '0', '#e4dfcf', '#5b6152'],
     ];
-    $perMustahik = ['fitrah' => fn ($v) => $angka($v, $v < 10 ? 1 : 0).' kg', 'maal' => fn ($v) => $rupiah($v)];
     $diterima = ['fitrah' => $beras, 'maal' => $rupiah];
     $utama = $m[$tampil] ?? $m['fitrah'] ?? $m['maal'];
     $maksSel = ['kg' => 1, 'rp' => 1];
@@ -29,29 +28,53 @@
 @endphp
 
 <div class="baris kpi">
-    @foreach (['fitrah' => ['Cukup kebagian beras', 'beras'], 'maal' => ['Cukup kebagian maal', 'uang']] as $jenis => [$judul, $ikon])
+    @foreach (['fitrah' => ['Pemerataan beras fitrah', 'beras'], 'maal' => ['Pemerataan zakat maal', 'uang']] as $jenis => [$judul, $ikon])
         @php($d = $m[$jenis])
-        <div class="kartu">
+        <div class="kartu bisa">
+            @if ($d)<a class="buka" href="{{ $ke(['rinci' => 'merata_'.$jenis]) }}#rinci" title="Lihat daftar kab/kota" aria-label="Lihat daftar {{ strtolower($judul) }}"></a>@endif
             @include('analitik._ikon', ['n' => $ikon, 'emas' => $jenis === 'maal'])
             <small>{{ $judul }}</small>
             <strong>@if ($d){{ $angka($d['merata']) }} <span>/ {{ $angka($d['berpanti']) }}</span>@else – @endif</strong>
-            <span>kab/kota dengan indeks 50 ke atas</span>
+            <span>kab/kota dengan indeks minimal 50</span>
             @if ($d)<div @class(['meter', 'emas' => $jenis === 'maal'])><i style="width:{{ $persen($d['merata'], $d['berpanti']) }}%"></i></div>@endif
         </div>
     @endforeach
-    <div class="kartu">
+    {{-- Dua kartu ini bisa diputar Fitrah/Maal; kg dan rupiah tidak digabung. --}}
+    @php($nama = array_filter(['fitrah' => 'beras fitrah', 'maal' => 'zakat maal'], fn ($j) => ! empty($m[$j]), ARRAY_FILTER_USE_KEY))
+    <div class="kartu putar" data-tampil="{{ $tampil }}">
         @include('analitik._ikon', ['n' => 'timbang'])
-        <small>Rata-rata indeks</small>
-        <strong>{{ $utama ? $utama['rata_indeks'] : '–' }} <span>/ 100</span></strong>
-        <span>{{ $tampil === 'maal' ? 'zakat maal' : 'beras fitrah' }}, 100 = setara rata-rata provinsinya</span>
+        <small>Rata-rata indeks pemerataan</small>
+        @forelse ($nama as $jenis => $sebut)
+            <strong class="hanya-{{ $jenis }}">{{ $m[$jenis]['rata_indeks'] }} <span>/ 100</span></strong>
+        @empty
+            <strong>–</strong>
+        @endforelse
+        @foreach ($nama as $jenis => $sebut)
+            <span class="hanya-{{ $jenis }}">{{ $sebut }}, rata-rata dari {{ $angka($m[$jenis]['berpanti']) }} kab/kota</span>
+        @endforeach
+        <div class="putar-saklar">@include('analitik._saklar')</div>
     </div>
-    <div class="kartu">
+    <div class="kartu putar bisa" data-tampil="{{ $tampil }}">
+        @foreach ($nama as $jenis => $sebut)
+            <a class="buka hanya-{{ $jenis }}" href="{{ $ke(['rinci' => 'belum_'.$jenis]) }}#rinci" title="Lihat kab/kota yang belum menerima" aria-label="Lihat kab/kota yang belum menerima, {{ $sebut }}"></a>
+        @endforeach
         @include('analitik._ikon', ['n' => 'peta', 'emas' => true])
-        <small>Belum dapat sama sekali</small>
-        <strong>{{ $utama ? $angka($utama['kategori']['belum_tersentuh']) : '–' }}</strong>
-        <span>kab/kota yang punya panti mitra</span>
+        <small>Belum menerima zakat</small>
+        @forelse ($nama as $jenis => $sebut)
+            <strong class="hanya-{{ $jenis }}">{{ $angka($m[$jenis]['kategori']['belum_tersentuh']) }}</strong>
+        @empty
+            <strong>–</strong>
+        @endforelse
+        @foreach ($nama as $jenis => $sebut)
+            <span class="hanya-{{ $jenis }}">kab/kota dengan panti mitra yang belum menerima {{ $sebut }}</span>
+        @endforeach
+        <div class="putar-saklar">@include('analitik._saklar')</div>
     </div>
 </div>
+
+@isset($data['rinci'])
+    @include('analitik._merata', ['rinci' => $q['rinci'], 'daftar' => $data['rinci']])
+@endisset
 
 <section class="kartu">
     <div class="kartu-kepala">
@@ -82,7 +105,7 @@
         @foreach (['fitrah', 'maal'] as $jenis)
             <div class="tabel-wadah hanya-{{ $jenis }}">
                 <table class="tabel">
-                    <thead><tr><th>Kab/kota</th><th class="ang">Panti</th><th class="ang">Mustahik</th><th class="ang">Diterima</th><th class="ang">Per mustahik</th><th class="ang">Indeks</th></tr></thead>
+                    <thead><tr><th>Kab/kota</th><th class="ang">Panti</th><th class="ang">Mustahik</th><th class="ang">Diterima</th><th class="ang">Indeks</th></tr></thead>
                     <tbody>
                         @forelse ($m[$jenis]['tertinggal'] ?? [] as $r)
                             @php([$namaKat, , $latar, $teks] = $kategori[$r['kategori']])
@@ -91,11 +114,10 @@
                                 <td class="ang">{{ $angka($r['panti']) }}</td>
                                 <td class="ang">{{ $angka($r['mustahik']) }}</td>
                                 <td class="ang">{{ $r['diterima'] > 0 ? $diterima[$jenis]($r['diterima']) : '–' }}</td>
-                                <td class="ang">{{ $r['diterima'] > 0 ? $perMustahik[$jenis]($r['per_mustahik']) : '–' }}</td>
                                 <td class="ang"><span class="indeks" style="--bg:{{ $latar }};--fg:{{ $teks }}" aria-label="Indeks {{ $r['indeks'] }}, {{ strtolower($namaKat) }}">{{ $r['indeks'] }}</span></td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="kosong">Tidak ada kab/kota berpanti untuk filter ini.</td></tr>
+                            <tr><td colspan="5" class="kosong">Tidak ada kab/kota berpanti untuk filter ini.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

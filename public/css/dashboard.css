@@ -98,15 +98,15 @@
 [data-tampil="fitrah"] .hanya-maal, [data-tampil="maal"] .hanya-fitrah { display:none !important; }
 
 /* Grafik kolom */
-.kolom { position:relative; height:240px; display:flex; align-items:stretch; gap:6px; padding:8px 0 26px 56px; }
-.kolom-garis { position:absolute; inset:8px 0 26px 56px; display:flex; flex-direction:column; justify-content:space-between; pointer-events:none; }
+.kolom { position:relative; height:254px; display:flex; align-items:stretch; gap:6px; padding:8px 0 40px 56px; }
+.kolom-garis { position:absolute; inset:8px 0 40px 56px; display:flex; flex-direction:column; justify-content:space-between; pointer-events:none; }
 .kolom-garis span { border-top:1px solid #f0ede4; font-size:11px; color:var(--samar); position:relative; }
 .kolom-garis span:last-child { border-top-color:#ddd8ca; }
 .kolom-garis span b { position:absolute; right:calc(100% + 8px); top:-8px; font-weight:600; white-space:nowrap; }
 .kol { position:relative; flex:1; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; text-decoration:none; border-radius:6px; }
 .kol i { display:block; width:min(100%,40px); height:var(--h); min-height:2px; background:var(--hijau); border-radius:4px 4px 0 0; transform-origin:bottom; animation:tumbuh .7s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i) * 28ms); transition:filter .15s, opacity .15s; }
 .kol.emas i { background:var(--emas); }
-.kol em { position:absolute; bottom:-22px; font-style:normal; font-size:11.5px; color:var(--redup); white-space:nowrap; }
+.kol em { position:absolute; top:calc(100% + 6px); font-style:normal; font-size:11.5px; line-height:1.3; text-align:center; color:var(--redup); white-space:pre; }
 .kol.tanpa-label em { visibility:hidden; }
 a.kol { cursor:pointer; }
 a.kol:hover i { filter:brightness(1.18); }
@@ -219,3 +219,20 @@ a.kol:hover i { filter:brightness(1.18); }
     .saring { position:static; }
 }
 @media (max-width:560px) { .baris.kpi, .baris.kpi.tiga { grid-template-columns:1fr; } .dash-isi, .saring form, .dash-kepala { padding-left:16px; padding-right:16px; } }
+
+/* Kartu ringkasan yang bisa dipencet dan daftar rinciannya */
+.dash a.kartu { color:inherit; text-decoration:none; transition:box-shadow .15s; }
+.dash a.kartu:hover { box-shadow:0 0 0 2px var(--hijau), var(--bayang); }
+.dash #rinci { scroll-margin-top:96px; }
+.dash .halaman { display:flex; justify-content:center; gap:16px; margin:16px 0 0; font-size:13px; color:var(--redup); }
+
+/* Kartu yang isinya diputar Fitrah/Maal */
+.dash .putar-saklar { grid-column:1 / -1; margin-top:10px; }
+.dash .putar strong, .dash .putar > span:not(.ikon) { animation:putar .35s ease both; }
+@keyframes putar { from { transform:rotateX(90deg); opacity:0; } to { transform:none; opacity:1; } }
+
+/* Kartu yang seluruh permukaannya bisa dipencet, saklar di atasnya tetap berfungsi */
+.dash .kartu.bisa { position:relative; transition:box-shadow .15s; }
+.dash .kartu.bisa:has(.buka:hover) { box-shadow:0 0 0 2px var(--hijau), var(--bayang); }
+.dash .kartu .buka { position:absolute; inset:0; z-index:1; border-radius:18px; }
+.dash .putar-saklar { position:relative; z-index:2; justify-self:start; }

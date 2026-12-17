@@ -210,7 +210,7 @@ class AnalitikDw
     /** 7265 → "7,3 ton"; di bawah 1 ton tetap kg. */
     public static function beras(float $kg): string
     {
-        return $kg >= 1000 ? number_format($kg / 1000, 1, ',', '.').' ton' : number_format($kg, 0, ',', '.').' kg';
+        return $kg >= 1000 ? number_format($kg / 1000, 1, ',', '.').' ton' : number_format($kg, fmod(round($kg, 1), 1.0) == 0.0 ? 0 : 1, ',', '.').' kg';
     }
 
     /** 7442966375 → "Rp7,44 miliar". */

@@ -158,7 +158,8 @@ class OlapDw
             'tahun' => ['label' => (string) $k, 'turun' => ['dari' => "$k-01", 'sampai' => "$k-12", 'per' => 'bulan']],
             'kuartal' => ['label' => 'K'.($k % 10).' '.intdiv($k, 10), 'turun' => ['dari' => $bulan(intdiv($k, 10), ($k % 10) * 3 - 2)->format('Y-m'), 'sampai' => $bulan(intdiv($k, 10), ($k % 10) * 3)->format('Y-m'), 'per' => 'bulan']],
             'bulan' => ['label' => $bulan(intdiv($k, 100), $k % 100)->translatedFormat('M Y'), 'turun' => ['dari' => $bulan(intdiv($k, 100), $k % 100)->format('Y-m'), 'sampai' => $bulan(intdiv($k, 100), $k % 100)->format('Y-m'), 'per' => 'hari']],
-            default => ['label' => CarbonImmutable::createFromFormat('Ymd', (string) $k)->locale('id')->translatedFormat('j M'), 'turun' => null],
+            default => ['label' => CarbonImmutable::createFromFormat('Ymd', (string) $k)->locale('id')->translatedFormat('j M'), 'turun' => null,
+                'tgl' => CarbonImmutable::createFromFormat('Ymd', (string) $k)->format('Y-m-d')],
         };
     }
 
@@ -191,12 +192,16 @@ class OlapDw
         $periode = $dasar()->groupByRaw($kunci)
             ->selectRaw("$kunci AS k,
                 SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.beras_kg ELSE 0 END) AS kg,
-                SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.nilai_zakat_rp ELSE 0 END) AS rp", [$jenis['fitrah'] ?? 0, $jenis['mal'] ?? 0])
+                SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.nilai_zakat_rp ELSE 0 END) AS rp,
+                SUM(CASE WHEN f.jenis_zakat_key = ? AND f.is_tersalur = 1 THEN f.beras_kg ELSE 0 END) AS kg_tersalur,
+                SUM(CASE WHEN f.jenis_zakat_key = ? AND f.is_tersalur = 1 THEN f.nilai_zakat_rp ELSE 0 END) AS rp_tersalur", [$jenis['fitrah'] ?? 0, $jenis['mal'] ?? 0, $jenis['fitrah'] ?? 0, $jenis['mal'] ?? 0])
             ->orderByRaw($kunci)->get()
-            ->map(fn ($p) => [...self::periode($f['per'], (int) $p->k), 'kg' => (float) $p->kg, 'rp' => (float) $p->rp])->all();
+            ->map(fn ($p) => [...self::periode($f['per'], (int) $p->k), 'kg' => (float) $p->kg, 'rp' => (float) $p->rp,
+                'kg_tersalur' => (float) $p->kg_tersalur, 'rp_tersalur' => (float) $p->rp_tersalur])->all();
 
         $teratas = fn (string $kode, string $ukuran) => $dasar()
             ->where('f.jenis_zakat_key', $jenis[$kode] ?? 0)
+            ->where('f.is_tersalur', 1)
             ->join('dim_yayasan as y', 'y.yayasan_key', '=', 'f.yayasan_key')
             ->groupBy('f.yayasan_key', 'y.nama', 'l.kab_kota', 'l.provinsi')
             ->selectRaw("y.nama, l.kab_kota, l.provinsi, SUM(f.$ukuran) AS nilai, COUNT(*) AS transaksi")
@@ -248,8 +253,8 @@ class OlapDw
         $hasil = self::wilayah(self::sliceJenis(self::waktu($dw->table('fakta_penyaluran as f'), $f), $f, $jenis), $f)
             ->groupByRaw("$kolomWil, $kunci")
             ->selectRaw("$kolomWil AS wilayah, $kunci AS k,
-                SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.beras_kg ELSE 0 END) AS kg,
-                SUM(CASE WHEN f.jenis_zakat_key = ? THEN f.nilai_zakat_rp ELSE 0 END) AS rp", [$jenis['fitrah'] ?? 0, $jenis['mal'] ?? 0])
+                SUM(CASE WHEN f.jenis_zakat_key = ? AND f.is_tersalur = 1 THEN f.beras_kg ELSE 0 END) AS kg,
+                SUM(CASE WHEN f.jenis_zakat_key = ? AND f.is_tersalur = 1 THEN f.nilai_zakat_rp ELSE 0 END) AS rp", [$jenis['fitrah'] ?? 0, $jenis['mal'] ?? 0])
             ->get();
 
         $daftarWil = $hasil->pluck('wilayah')->unique()->sort()->values()->all();
@@ -332,6 +337,7 @@ class OlapDw
                 'rata_indeks' => (int) round($kab->avg('indeks') ?? 0),
                 'kategori' => collect(array_keys(IndeksPemerataan::KATEGORI))
                     ->mapWithKeys(fn ($k) => [$k => $kab->where('kategori', $k)->count()])->all(),
+                'daftar' => $kab->sortBy([['indeks', 'desc'], ['mustahik', 'desc']])->values()->all(),
                 'tertinggal' => $kab->sortBy([['indeks', 'asc'], ['mustahik', 'desc']])->take(8)->values()->all(),
             ];
         }

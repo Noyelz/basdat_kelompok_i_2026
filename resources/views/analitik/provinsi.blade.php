@@ -80,14 +80,14 @@
                 <div class="kartu-kepala"><h2>Cakupan</h2></div>
                 @include('analitik._lingkaran', ['cakupan' => $p['cakupan'], 'ukuran' => 128])
             <div class="angka">
-                <small>Zakat fitrah tersalur</small>
+                <small>Total zakat fitrah tersalurkan</small>
                 <strong>{{ AnalitikDw::beras($p['fitrah']['kg_tersalur']) }} beras</strong>
-                <span>dari {{ AnalitikDw::beras($p['fitrah']['kg']) }} yang dibayarkan · {{ $angka($p['fitrah']['transaksi']) }} transaksi</span>
+                <span>dari {{ AnalitikDw::beras($p['fitrah']['kg']) }} yang terkumpul · {{ $angka($p['fitrah']['transaksi']) }} transaksi</span>
             </div>
             <div class="angka maal">
-                <small>Zakat maal tersalur</small>
+                <small>Total zakat maal tersalurkan</small>
                 <strong>{{ AnalitikDw::rupiah($p['maal']['rp_tersalur']) }}</strong>
-                <span>dari {{ AnalitikDw::rupiah($p['maal']['rp']) }} yang dibayarkan · {{ $angka($p['maal']['transaksi']) }} transaksi</span>
+                <span>dari {{ AnalitikDw::rupiah($p['maal']['rp']) }} yang terkumpul · {{ $angka($p['maal']['transaksi']) }} transaksi</span>
             </div>
             </section>
         </div>
@@ -187,7 +187,7 @@
                 </div>
             </div>
             <div class="tabel-wadah"><table class="tabel">
-                <thead><tr><th>Tahun</th><th class="ang">Beras fitrah</th><th class="ang">Zakat maal</th><th class="ang">Panti menerima</th><th class="ang">Kab/kota terjamah</th></tr></thead>
+                <thead><tr><th>Tahun</th><th class="ang">Beras fitrah</th><th class="ang">Zakat maal</th><th class="ang">Panti menerima</th><th class="ang">Kab/kota penerima</th></tr></thead>
                 <tbody>
                     @forelse ($p['tahunan'] as $t)
                         <tr>
