@@ -5,6 +5,11 @@ namespace App\Http\Controllers;
 use App\Support\AnalitikDw;
 use App\Support\EtlDw;
 use App\Support\OlapDw;
+use App\Support\RincianDw;
+use App\Support\RincianMerata;
+use App\Support\RincianMuzakki;
+use App\Support\RincianPembayaran;
+use App\Support\RiwayatDw;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,6 +39,10 @@ class AnalitikController extends Controller
             'kanal' => ['nullable', 'in:qris,va_bank,ewallet'],
             'pivot' => ['nullable', 'in:wilayah-waktu,waktu-wilayah'],
             'wil' => ['nullable', 'in:pulau,provinsi,kab'],
+            'rinci' => ['nullable', 'in:'.implode(',', array_keys(RincianDw::JENIS + RiwayatDw::JENIS + RincianMerata::JENIS + RincianMuzakki::JENIS + RincianPembayaran::JENIS))],
+            'tgl' => ['nullable', 'date_format:Y-m-d'],
+            'jam' => ['nullable', 'integer', 'between:0,23'],
+            'hal' => ['nullable', 'integer', 'min:1'],
         ]);
         $tab = $q['tab'] ?? 'ringkasan';
         if ($tab !== 'pembayaran') {
@@ -54,6 +63,11 @@ class AnalitikController extends Controller
                 'tahun' => OlapDw::daftarTahun(),
                 'wilayah' => OlapDw::daftarWilayah($f['pulau'] ?? null),
             ];
+            // Rincian hanya berlaku di tab pemiliknya.
+            $rincian = ['ringkasan' => RincianDw::class, 'penyaluran' => RiwayatDw::class, 'pemerataan' => RincianMerata::class, 'muzakki' => RincianMuzakki::class, 'pembayaran' => RincianPembayaran::class][$tab] ?? null;
+            if ($rincian && isset($rincian::JENIS[$q['rinci'] ?? ''])) {
+                $data['rinci'] = $rincian::ambil($f, $q['rinci'], $q['tgl'] ?? null, $q['jam'] ?? null);
+            }
             $etl = AnalitikDw::etlTerakhir();
         } catch (QueryException) {
             [$f, $data, $pilihan, $etl] = [[], null, null, null]; // zakat_dw belum dibuat atau belum diisi ETL

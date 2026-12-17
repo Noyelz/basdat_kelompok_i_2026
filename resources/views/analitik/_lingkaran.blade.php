@@ -20,8 +20,7 @@
                 @php $mulai -= $bagian; @endphp
             @endif
         @endforeach
-        <text x="21" y="21.5" text-anchor="middle" class="lingkaran-angka">{{ $persen }}%</text>
-        <text x="21" y="26.5" text-anchor="middle" class="lingkaran-label">terjangkau</text>
+        <text x="21" y="23.5" text-anchor="middle" class="lingkaran-angka">{{ $persen }}%</text>
     </svg>
     <ul class="lingkaran-ket">
         @foreach ($potong as [$jumlah, $warna, $teks])

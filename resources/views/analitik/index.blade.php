@@ -5,7 +5,8 @@
 
     // Tautan dengan filter sekarang, diubah sebagian (null = hapus parameter).
     $ke = function (array $ubah = []) use ($q, $tab) {
-        $param = array_merge($q, ['tab' => $tab], $ubah);
+        // Rincian (rinci, tgl, jam, hal) tidak ikut terbawa ke tautan lain.
+        $param = array_merge(array_diff_key($q, ['rinci' => 1, 'tgl' => 1, 'jam' => 1, 'hal' => 1]), ['tab' => $tab], $ubah);
         if (isset($ubah['dari']) || isset($ubah['sampai'])) {
             unset($param['periode']); // rentang manual menggantikan preset
         }
@@ -19,7 +20,7 @@
     $persen = fn ($a, $b) => $b > 0 ? (int) round($a / $b * 100) : 0;
     $beras = fn ($kg) => AnalitikDw::beras($kg);
     $rupiah = fn ($rp) => AnalitikDw::rupiah($rp);
-    $adaFilter = collect($q)->except(['tab', 'per', 'pivot', 'wil'])->filter()->isNotEmpty();
+    $adaFilter = collect($q)->except(['tab', 'per', 'pivot', 'wil', 'rinci', 'tgl', 'jam', 'hal'])->filter()->isNotEmpty();
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -111,7 +112,7 @@
                     </select>
                 </label>
                 @if ($tab === 'pembayaran')
-                    <label>Kanal
+                    <label>Metode
                         <select name="kanal">
                             <option value="">Semua</option>
                             @foreach (['qris' => 'QRIS', 'va_bank' => 'Virtual Account', 'ewallet' => 'E-wallet'] as $kode => $nama)
