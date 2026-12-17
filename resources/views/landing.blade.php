@@ -96,7 +96,6 @@
     <main class="app-container landing-main">
         <section class="landing-hero" aria-labelledby="landing-title">
             <div>
-                <p class="landing-eyebrow">Portal Zakat</p>
                 <h1 id="landing-title">{{ $konten['landing_judul'] }}</h1>
                 <p class="landing-lead">{{ $konten['landing_pengantar'] }}</p>
                 <div class="landing-actions">
@@ -109,15 +108,14 @@
                 </div>
             </div>
             <div class="landing-hero-card">
-                <span class="landing-mark" aria-hidden="true">✦</span>
                 <h2>Transparansi sejak awal</h2>
-                <p>Harga pokok beras, biaya admin, keuntungan, dan ongkos kirim ditampilkan terpisah sebelum checkout.</p>
+                <p>Harga pokok beras, biaya admin, margin penyedia beras, dan ongkos kirim ditampilkan terpisah sebelum checkout.</p>
             </div>
         </section>
 
         <section class="landing-section" aria-labelledby="dampak-title">
             <div class="landing-heading">
-                <div><p class="landing-eyebrow">Ringkasan penyaluran</p><h2 id="dampak-title">Dampak yang tercatat</h2></div>
+                <div><h2 id="dampak-title">Dampak yang tercatat</h2></div>
                 <p>Akumulasi penyaluran yang tercatat dari seluruh periode. “Selesai” berarti panitia dan panti sudah mengunggah bukti yang cocok.</p>
             </div>
             <div class="landing-grid landing-grid-three">
@@ -125,10 +123,11 @@
                 <div class="landing-stat"><strong>{{ number_format((float) ($selesai->fitrah_kg ?? 0), 2, ',', '.') }} kg</strong><span>Beras fitrah selesai disalurkan</span></div>
                 <div class="landing-stat"><strong>Rp{{ number_format((float) ($selesai->maal_rupiah ?? 0), 0, ',', '.') }}</strong><span>Maal selesai disalurkan</span></div>
             </div>
+            <p class="landing-small" style="margin-top: 1rem;">Data simulasi untuk keperluan tugas kuliah.</p>
         </section>
 
         <section id="cara-kerja" class="landing-section" aria-labelledby="cara-kerja-title">
-            <div class="landing-heading"><div><p class="landing-eyebrow">Alur layanan</p><h2 id="cara-kerja-title">Cara kerja</h2></div></div>
+            <div class="landing-heading"><div><h2 id="cara-kerja-title">Cara kerja</h2></div></div>
             <div class="landing-grid landing-grid-three">
                 <article class="landing-card"><span class="landing-step">01</span><h3>Hitung & pilih</h3><span>Hitung kebutuhan fitrah atau kewajiban maal per pemilik harta, lalu pilih panti yang terverifikasi.</span></article>
                 <article class="landing-card"><span class="landing-step">02</span><h3>Tinjau rincian</h3><span>Periksa jumlah beras atau maal dan rincian biaya, lalu buka QR untuk mencatat konfirmasi pesanan.</span></article>
@@ -137,7 +136,7 @@
         </section>
 
         <section id="mitra" class="landing-section" aria-labelledby="mitra-title">
-            <div class="landing-heading"><div><p class="landing-eyebrow">Mitra terverifikasi</p><h2 id="mitra-title">Panti yang aktif</h2></div><p>Hanya informasi umum yang ditampilkan. Data anak dan rekening tetap privat.</p></div>
+            <div class="landing-heading"><div><h2 id="mitra-title">Panti yang aktif</h2></div><p>Hanya informasi umum yang ditampilkan. Data anak dan rekening tetap privat.</p></div>
             <div class="landing-grid landing-grid-three">
                 @forelse ($panti as $item)
                     <article class="landing-card">
@@ -159,7 +158,7 @@
         </section>
 
         <section id="kalkulator" class="landing-section landing-calculator" aria-labelledby="kalkulator-title">
-            <div><p class="landing-eyebrow">Perkiraan cepat</p><h2 id="kalkulator-title">Kalkulator fitrah</h2><p>Berat contoh mengikuti pengaturan {{ number_format((float) $bobotPerJiwa, 2, ',', '.') }} kg per jiwa. Harga dan ketersediaan beras dihitung ulang saat checkout.</p></div>
+            <div><h2 id="kalkulator-title">Kalkulator fitrah</h2><p>Berat contoh mengikuti pengaturan {{ number_format((float) $bobotPerJiwa, 2, ',', '.') }} kg per jiwa. Harga dan ketersediaan beras dihitung ulang saat checkout.</p></div>
             <div class="landing-calc-box">
                 <label for="jumlah-jiwa">Jumlah jiwa</label>
                 <input id="jumlah-jiwa" class="app-form-control" type="number" min="1" max="100" value="1" inputmode="numeric">
@@ -175,8 +174,8 @@
         </section>
 
         <section class="landing-section landing-info" aria-labelledby="tentang-title">
-            <div><p class="landing-eyebrow">Tentang platform</p><h2 id="tentang-title">Yang perlu diketahui</h2><p>{{ $konten['landing_tentang'] }}</p></div>
-            <div><p class="landing-eyebrow">Pertanyaan umum</p><h2>{{ $konten['landing_faq_judul'] }}</h2><p>{{ $konten['landing_faq_jawaban'] }}</p></div>
+            <div><h2 id="tentang-title">Yang perlu diketahui</h2><p>{{ $konten['landing_tentang'] }}</p></div>
+            <div><h2>{{ $konten['landing_faq_judul'] }}</h2><p>{{ $konten['landing_faq_jawaban'] }}</p></div>
         </section>
     </main>
     <footer class="landing-footer">Portal Zakat</footer>

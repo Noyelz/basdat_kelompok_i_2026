@@ -14,7 +14,7 @@
     </a>
     <a class="kartu" href="{{ $ke(['rinci' => 'berulang']) }}#rinci" title="Lihat daftarnya">
         @include('analitik._ikon', ['n' => 'ulang', 'emas' => true])
-        <small>Berzakat lebih dari sekali</small>
+        <small>Muzakki berulang</small>
         <strong>{{ $persen($z['berulang'], $z['aktif']) }}%</strong>
         <span>{{ $angka($z['berulang']) }} dari {{ $angka($z['aktif']) }} muzakki</span>
         <div class="meter emas"><i style="width:{{ $persen($z['berulang'], $z['aktif']) }}%"></i></div>
@@ -81,7 +81,7 @@
     <div class="kartu-kepala"><div><h2>Transaksi lintas provinsi</h2><p>Dari provinsi muzakki ke provinsi panti</p></div></div>
     <div class="tabel-wadah">
         <table class="tabel">
-            <thead><tr><th>Muzakki dari</th><th>Panti di</th><th class="ang">Transaksi</th><th class="ang">Beras fitrah</th><th class="ang">Zakat maal</th></tr></thead>
+            <thead><tr><th>Provinsi asal</th><th>Provinsi tujuan</th><th class="ang">Transaksi</th><th class="ang">Beras fitrah</th><th class="ang">Zakat maal</th></tr></thead>
             <tbody>
                 @forelse ($a['arus'] as $r)
                     <tr>

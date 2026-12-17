@@ -72,7 +72,7 @@
                 @endforeach
                 <label>Periode
                     <select name="periode" data-ubah="periode">
-                        <option value="">{{ empty($f['periode']) && ($q['dari'] ?? $q['sampai'] ?? null) ? 'Rentang sendiri' : 'Semua periode' }}</option>
+                        <option value="">{{ empty($f['periode']) && ($q['dari'] ?? $q['sampai'] ?? null) ? 'Rentang khusus' : 'Semua periode' }}</option>
                         <option value="12-bulan" @selected(($f['periode'] ?? '') === '12-bulan')>12 bulan terakhir</option>
                         @foreach ($pilihan['tahun'] as $t)
                             <option value="tahun-{{ $t }}" @selected(($f['periode'] ?? '') === "tahun-$t")>Tahun {{ $t }}</option>

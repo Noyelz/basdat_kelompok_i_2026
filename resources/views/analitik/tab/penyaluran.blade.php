@@ -79,7 +79,7 @@
                 @endforeach
             </div>
         @else
-            <p class="kosong">Belum ada zakat yang sampai di panti.</p>
+            <p class="kosong">Belum ada zakat yang tersalurkan ke panti.</p>
         @endif
     </section>
 </div>

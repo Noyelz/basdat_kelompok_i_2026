@@ -67,7 +67,7 @@ class DemoPantiSeeder extends Seeder
                     'jumlah_mustahik_layak' => $mustahik,
                     'kapasitas_diajukan_kg' => 500,
                     'kapasitas_penerimaan_kg' => 500,
-                    'kebutuhan_saat_ini' => 'Kebutuhan pangan harian dan santunan penerima zakat.',
+                    'kebutuhan_saat_ini' => 'Pangan harian dan santunan penerima zakat.',
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);

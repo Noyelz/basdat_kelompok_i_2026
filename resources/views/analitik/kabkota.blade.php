@@ -28,7 +28,7 @@
         <div>
             <nav class="remah-atas" aria-label="Lokasi"><a href="{{ route('analitik.index', ['tab' => 'pemerataan']) }}">Pemerataan</a> <span aria-hidden="true">/</span> <a href="{{ route('analitik.provinsi', $slug) }}">{{ $k['provinsi'] }}</a> <span aria-hidden="true">/</span> {{ $k['nama'] }}</nav>
             <h1>{{ $k['nama'] }}</h1>
-            <p class="dash-segar-waktu">{{ $k['provinsi'] }}@if ($k['ibu_kota']) · ibu kota provinsi, ada gudang beras @endif</p>
+            <p class="dash-segar-waktu">{{ $k['provinsi'] }}@if ($k['ibu_kota']) · ibu kota provinsi · lokasi gudang beras @endif</p>
         </div>
     </header>
     <main class="dash-isi">
@@ -46,12 +46,12 @@
             <div class="angka">
                 <small>Beras fitrah diterima</small>
                 <strong>{{ AnalitikDw::beras($k['fitrah']['kg']) }}</strong>
-                <span>{{ AnalitikDw::beras($k['fitrah']['kg_tersalur']) }} sudah sampai di panti</span>
+                <span>{{ AnalitikDw::beras($k['fitrah']['kg_tersalur']) }} tersalurkan ke panti</span>
             </div>
             <div class="angka maal">
                 <small>Zakat maal diterima</small>
                 <strong>{{ AnalitikDw::rupiah($k['maal']['rp']) }}</strong>
-                <span>{{ AnalitikDw::rupiah($k['maal']['rp_tersalur']) }} sudah sampai di panti</span>
+                <span>{{ AnalitikDw::rupiah($k['maal']['rp_tersalur']) }} tersalurkan ke panti</span>
             </div>
             </section>
         </div>
@@ -59,7 +59,7 @@
         <section class="kartu bagian">
             <div class="bagian-kepala">
                 <div>
-                    <h2>@if ($teratas){{ $teratas['nama'] }} menerima zakat paling banyak @else Belum ada panti yang menerima zakat @endif</h2>
+                    <h2>@if ($teratas)Penerima zakat terbanyak: {{ $teratas['nama'] }} @else Belum ada panti yang menerima zakat @endif</h2>
                     <p class="sub">Semua panti mitra di {{ $k['nama'] }}</p>
                 </div>
             </div>
@@ -78,7 +78,7 @@
                             <td>{{ $p['terakhir'] ?? 'belum pernah' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="kosong">Belum ada panti mitra di sini.</td></tr>
+                        <tr><td colspan="6" class="kosong">Belum ada panti mitra di wilayah ini.</td></tr>
                     @endforelse
                 </tbody>
             </table></div>

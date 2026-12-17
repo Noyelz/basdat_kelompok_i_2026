@@ -83,7 +83,7 @@
                     <p id="stok-tidak-cukup" class="text-danger small mt-2" hidden>Tidak ada jenis beras dengan stok cukup di gudang panti ini untuk jumlah jiwa tersebut. Kurangi jumlah jiwa atau pilih panti lain.</p>
                 </fieldset>
                 <div class="col-12"><label class="form-label">Titip doa (opsional)</label><textarea name="catatan_doa" class="form-control" rows="2" maxlength="1000">{{ old('catatan_doa') }}</textarea></div>
-                <div class="col-12"><div class="alert alert-info mb-0">Rincian final memisahkan harga pokok beras, keuntungan, biaya admin, dan ongkos kirim. Pesanan berlaku 30 menit untuk konfirmasi pembayaran.</div></div>
+                <div class="col-12"><div class="alert alert-info mb-0">Rincian final memisahkan harga pokok beras, margin penyedia beras, biaya admin, dan ongkos kirim. Pesanan berlaku 30 menit untuk konfirmasi pembayaran.</div></div>
                 <div class="col-12"><button id="buat-pesanan-fitrah" type="submit" class="btn btn-success w-100">Buat pesanan & lihat rincian harga</button></div>
             </form>
         </div></div>

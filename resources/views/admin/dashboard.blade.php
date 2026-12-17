@@ -127,7 +127,7 @@
                 @method('PUT')
                 <div class="app-form-group"><label class="app-form-label">Tanggal Idulfitri yang ditetapkan panitia</label><input class="app-form-control" type="date" name="tanggal_idulfitri" value="{{ old('tanggal_idulfitri', $pengaturan['tanggal_idulfitri'] ?? '') }}" required></div>
                 <div class="app-form-group"><label class="app-form-label">Biaya admin per pesanan (Rp)</label><input class="app-form-control" type="number" min="0" step="1" name="biaya_admin_rupiah" value="{{ old('biaya_admin_rupiah', $pengaturan['biaya_admin_rupiah'] ?? 1000) }}" required></div>
-                <div class="app-form-group"><label class="app-form-label">Keuntungan beras dari HPP (%)</label><input class="app-form-control" type="number" min="0" max="100" step="0.01" name="persen_keuntungan_beras" value="{{ old('persen_keuntungan_beras', $pengaturan['persen_keuntungan_beras'] ?? 5) }}" required></div>
+                <div class="app-form-group"><label class="app-form-label">Margin penyedia beras dari HPP (%)</label><input class="app-form-control" type="number" min="0" max="100" step="0.01" name="persen_keuntungan_beras" value="{{ old('persen_keuntungan_beras', $pengaturan['persen_keuntungan_beras'] ?? 5) }}" required></div>
                 <div class="app-form-group"><label class="app-form-label">Beras per jiwa (kg)</label><input class="app-form-control" type="number" min="0.01" max="10" step="0.01" name="bobot_fitrah_per_jiwa_kg" value="{{ old('bobot_fitrah_per_jiwa_kg', $pengaturan['bobot_fitrah_per_jiwa_kg'] ?? 2.5) }}" required></div>
                 <button type="submit" class="btn-app btn-app-primary">Simpan pengaturan</button>
             </form>

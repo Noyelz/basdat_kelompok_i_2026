@@ -203,7 +203,7 @@ class EtlDwTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'panitia', 'is_active' => true]))
             ->get(route('analitik.index', ['tab' => 'pemerataan']))
             ->assertOk()
-            ->assertSee('Kab/kota yang paling sedikit kebagian')
+            ->assertSee('Kab/kota dengan penerimaan terendah')
             ->assertSee('1 <span>/ 3</span>', false)        // kab/kota merata (maal)
             ->assertSee(route('analitik.kabkota', ['jawa-timur', 'kab-sidoarjo']), false) // baris tertinggal bisa diklik
             ->assertSee('id="peta-zakat"', false);
@@ -211,7 +211,7 @@ class EtlDwTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'panitia', 'is_active' => true]))
             ->get(route('analitik.index', ['tab' => 'muzakki']))
             ->assertOk()
-            ->assertSeeInOrder(['Berzakat lebih dari sekali', '50%'])  // 1 dari 2 muzakki
+            ->assertSeeInOrder(['Muzakki berulang', '50%'])  // 1 dari 2 muzakki
             ->assertSeeInOrder(['Asal muzakki', 'Jawa Timur', '100%', 'Bali', '0%']);
 
         // Kartu Pembayaran bisa dipencet: riwayatnya cocok dengan angka di kartu.

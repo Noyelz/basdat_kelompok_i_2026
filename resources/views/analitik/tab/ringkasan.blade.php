@@ -62,7 +62,7 @@
 <div class="baris dua">
     <section class="kartu" data-tampil="{{ $tampil }}">
         <div class="kartu-kepala">
-            <div><h2>Panti yang paling banyak menerima</h2><p>5 teratas</p></div>
+            <div><h2>Panti penerima terbanyak</h2><p>5 panti teratas</p></div>
             <div class="kartu-kendali">@include('analitik._saklar')</div>
         </div>
         @foreach (['fitrah' => $beras, 'maal' => $rupiah] as $jenis => $format)

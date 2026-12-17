@@ -38,7 +38,7 @@
                 <div class="col-12"><label class="form-label">Jenis / merek beras</label><input name="nama_beras" class="form-control" value="{{ old('nama_beras') }}" required></div>
                 <div class="col-12"><button class="btn btn-primary" type="submit">Simpan jenis beras</button></div>
             </form>
-            <p class="small text-muted mt-3 mb-0">Harga katalog mengikuti harga beli lot terlama yang masih tersedia ditambah persentase keuntungan yang diatur admin.</p>
+            <p class="small text-muted mt-3 mb-0">Harga katalog mengikuti harga beli lot terlama yang masih tersedia ditambah persentase margin penyedia beras yang diatur admin.</p>
         </div></section>
     </div>
 </div>

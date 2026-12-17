@@ -12,8 +12,8 @@
         'sangat_terjangkau' => ['Baik', '75–100', '#325c1c', '#fff'],
         'cukup' => ['Cukup', '50–74', '#7aa64f', '#1f3312'],
         'kurang' => ['Kurang', '25–49', '#e8c873', '#4a3a10'],
-        'sangat_kurang' => ['Jauh kurang', '1–24', '#a5662e', '#fff'],
-        'belum_tersentuh' => ['Belum dapat', '0', '#e4dfcf', '#5b6152'],
+        'sangat_kurang' => ['Sangat kurang', '1–24', '#a5662e', '#fff'],
+        'belum_tersentuh' => ['Belum menerima', '0', '#e4dfcf', '#5b6152'],
     ];
     $diterima = ['fitrah' => $beras, 'maal' => $rupiah];
     $utama = $m[$tampil] ?? $m['fitrah'] ?? $m['maal'];
@@ -78,10 +78,10 @@
 
 <section class="kartu">
     <div class="kartu-kepala">
-        <div><h2>Peta sebaran zakat</h2><p>Klik provinsi untuk membuka rinciannya</p></div>
+        <div><h2>Peta sebaran zakat</h2><p>Pilih provinsi untuk melihat rincian</p></div>
         <div class="kartu-kendali">
             <select id="f-warna" class="kecil" aria-label="Warnai peta menurut">
-                <option value="uang">Menurut uang</option><option value="beras">Menurut beras</option>
+                <option value="uang">Berdasarkan zakat maal</option><option value="beras">Berdasarkan beras fitrah</option>
             </select>
         </div>
     </div>
@@ -99,7 +99,7 @@
 <div class="baris lebar-sempit">
     <section class="kartu" data-tampil="{{ $tampil }}">
         <div class="kartu-kepala">
-            <div><h2>Kab/kota yang paling sedikit kebagian</h2><p>Dibanding kab/kota lain di provinsinya</p></div>
+            <div><h2>Kab/kota dengan penerimaan terendah</h2><p>Dibandingkan rata-rata wilayah di provinsinya</p></div>
             <div class="kartu-kendali">@include('analitik._saklar')</div>
         </div>
         @foreach (['fitrah', 'maal'] as $jenis)
@@ -126,7 +126,7 @@
     </section>
     <section class="kartu" data-tampil="{{ $tampil }}">
         <div class="kartu-kepala">
-            <div><h2>Kab/kota per kategori</h2><p>Hanya yang punya panti mitra</p></div>
+            <div><h2>Sebaran kategori wilayah</h2><p>Khusus kab/kota dengan panti mitra</p></div>
             <div class="kartu-kendali">@include('analitik._saklar')</div>
         </div>
         @foreach (['fitrah', 'maal'] as $jenis)
@@ -152,7 +152,7 @@
 
 <section class="kartu" data-tampil="{{ $tampil }}">
     <div class="kartu-kepala">
-        <div><h2>Zakat tersalur per wilayah dan waktu</h2><p>Makin gelap, makin besar</p></div>
+        <div><h2>Distribusi zakat per wilayah dan periode</h2><p>Warna lebih gelap menunjukkan nominal lebih besar</p></div>
         <div class="kartu-kendali">
             @php($arah = $q['pivot'] ?? 'wilayah-waktu')
             <div class="seg" role="group" aria-label="Susunan tabel"><span class="ind"></span>
@@ -195,7 +195,7 @@
 
 <section class="kartu" data-tampil="{{ $tampil }}">
     <div class="kartu-kepala">
-        <div><h2>Panti yang paling banyak menerima</h2><p>8 teratas</p></div>
+        <div><h2>Panti penerima terbanyak</h2><p>8 panti teratas</p></div>
         <div class="kartu-kendali">@include('analitik._saklar')</div>
     </div>
     @foreach (['fitrah' => $beras, 'maal' => $rupiah] as $jenis => $format)

@@ -4,7 +4,7 @@
 <div class="row justify-content-center"><div class="col-lg-8">
     <h1 class="h3 mb-3">Pesanan {{ $pesanan->kode_transaksi }}</h1>
     @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-    <div class="alert alert-warning"><strong>Simulasi — tidak ada uang yang ditransfer.</strong> Konfirmasi hanya mencatat pesanan; pengiriman diproses terpisah oleh panitia.</div>
+    <div class="alert alert-warning"><strong>Simulasi: tidak ada uang yang ditransfer.</strong> Konfirmasi hanya mencatat pesanan; pengiriman diproses terpisah oleh panitia.</div>
     @if ($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     <div class="card border-0 shadow-sm mb-4"><div class="card-body">
         <p>Tujuan: <strong>{{ $pesanan->nama_panti }}</strong></p>
@@ -17,7 +17,7 @@
         <table class="table"><tbody>
             @if ($pesanan->jenis_zakat === 'fitrah')
                 <tr><td>Harga pokok beras</td><td class="text-end">Rp{{ number_format($pesanan->harga_pokok_snapshot, 2, ',', '.') }}</td></tr>
-                <tr><td>Keuntungan beras</td><td class="text-end">Rp{{ number_format($pesanan->keuntungan_snapshot, 2, ',', '.') }}</td></tr>
+                <tr><td>Margin penyedia beras</td><td class="text-end">Rp{{ number_format($pesanan->keuntungan_snapshot, 2, ',', '.') }}</td></tr>
                 <tr><td>Biaya admin</td><td class="text-end">Rp{{ number_format($pesanan->biaya_admin_snapshot, 2, ',', '.') }}</td></tr>
                 <tr><td>Ongkos kirim</td><td class="text-end">Rp{{ number_format($pesanan->ongkir_snapshot, 2, ',', '.') }}</td></tr>
             @else

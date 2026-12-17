@@ -69,7 +69,7 @@
     <main class="dash-isi">
         <div class="baris lebar-sempit">
             <section class="kartu">
-                <div class="kartu-kepala"><div><h2>Kab/kota di {{ $p['nama'] }}</h2><p>Klik yang hijau untuk melihat pantinya</p></div></div>
+                <div class="kartu-kepala"><div><h2>Kab/kota di {{ $p['nama'] }}</h2><p>Pilih wilayah berwarna hijau untuk melihat daftar panti</p></div></div>
                 <div id="peta-zakat" data-url="{{ route('analitik.peta.data') }}" data-geo="{{ asset('geo') }}" data-peta="{{ route('analitik.index', ['tab' => 'pemerataan']) }}"
                      data-provinsi="{{ $p['nama'] }}" data-status='@json(collect($p['kab'])->pluck('status', 'nama'))'>
                     <div id="panggung" role="img" aria-label="Peta {{ $p['nama'] }}: kabupaten/kota yang sudah dan belum menerima zakat"></div>
@@ -131,8 +131,8 @@
         <section class="kartu bagian garis" data-tampil="fitrah">
             <div class="bagian-kepala">
                 <div>
-                    <h2 class="hanya-fitrah">@if ($seri['fitrah']['kosong']) Belum ada zakat fitrah @else Beras fitrah memuncak setiap Ramadan @endif</h2>
-                    <h2 class="hanya-maal">@if ($seri['maal']['kosong']) Belum ada zakat maal @else Zakat maal tertinggi pada {{ $namaBulan($seri['maal']['puncak']) }} @endif</h2>
+                    <h2 class="hanya-fitrah">@if ($seri['fitrah']['kosong']) Belum ada zakat fitrah @else Tren bulanan beras fitrah @endif</h2>
+                    <h2 class="hanya-maal">@if ($seri['maal']['kosong']) Belum ada zakat maal @else Tren bulanan zakat maal (puncak {{ $namaBulan($seri['maal']['puncak']) }}) @endif</h2>
                     <p class="sub">Per bulan, sejak Januari 2024</p>
                 </div>
                 <div class="saklar" role="group" aria-label="Jenis zakat">
@@ -182,8 +182,8 @@
         <section class="kartu bagian">
             <div class="bagian-kepala">
                 <div>
-                    <h2>Per tahun</h2>
-                    <p class="sub">{{ now()->year }} dihitung sampai hari ini</p>
+                    <h2>Rekapitulasi tahunan</h2>
+                    <p class="sub">Tahun {{ now()->year }} dihitung hingga hari ini</p>
                 </div>
             </div>
             <div class="tabel-wadah"><table class="tabel">
