@@ -14,7 +14,7 @@
     </a>
     <a class="kartu" href="{{ $ke(['rinci' => 'berulang']) }}#rinci" title="Lihat daftarnya">
         @include('analitik._ikon', ['n' => 'ulang', 'emas' => true])
-        <small>Muzakki berulang</small>
+        <small>Berzakat lebih dari sekali</small>
         <strong>{{ $persen($z['berulang'], $z['aktif']) }}%</strong>
         <span>{{ $angka($z['berulang']) }} dari {{ $angka($z['aktif']) }} muzakki</span>
         <div class="meter emas"><i style="width:{{ $persen($z['berulang'], $z['aktif']) }}%"></i></div>

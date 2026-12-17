@@ -156,7 +156,7 @@ class EtlDwTest extends TestCase
         $buka(['tab' => 'pembayaran', 'jenis' => 'mal', 'kanal' => 'ewallet'])->assertSee('GoPay')->assertDontSee('<b>QRIS</b>', false);
 
         // DW 2, muzakki, dan ringkasan. Tab Penyaluran tidak lagi memuat sudut wilayah.
-        $buka(['tab' => 'pemerataan'])->assertSee('id="peta-zakat"', false)->assertSee('Panti yang paling banyak menerima');
+        $buka(['tab' => 'pemerataan'])->assertSee('id="peta-zakat"', false)->assertSee('Panti penerima terbanyak');
         $buka(['tab' => 'penyaluran'])->assertDontSee('Wilayah × waktu')->assertSee('Tahapan penyaluran');
         $buka(['tab' => 'muzakki'])->assertSee('Asal muzakki')->assertDontSee('id="peta-zakat"', false);
         $buka([])->assertSee('Keberhasilan pembayaran')->assertSee('Cakupan wilayah');
@@ -211,7 +211,7 @@ class EtlDwTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'panitia', 'is_active' => true]))
             ->get(route('analitik.index', ['tab' => 'muzakki']))
             ->assertOk()
-            ->assertSeeInOrder(['Muzakki berulang', '50%'])  // 1 dari 2 muzakki
+            ->assertSeeInOrder(['Berzakat lebih dari sekali', '50%'])  // 1 dari 2 muzakki
             ->assertSeeInOrder(['Asal muzakki', 'Jawa Timur', '100%', 'Bali', '0%']);
 
         // Kartu Pembayaran bisa dipencet: riwayatnya cocok dengan angka di kartu.
